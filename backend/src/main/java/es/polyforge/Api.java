@@ -256,6 +256,32 @@ class Api {
         return vistaPost(post, usuario);
     }
 
+    record Guardado(@NotNull @Positive Long postId) {}
+
+    @GetMapping("/posts/guardados")
+    List<PostVista> listarGuardados(HttpServletRequest request) {
+        var usuario = usuarioActual(request);
+        return posts.guardadosPor(usuario).stream().map(post -> vistaPost(post, usuario)).toList();
+    }
+
+    @PostMapping("/posts/guardados")
+    @ResponseStatus(HttpStatus.CREATED)
+    PostVista crearGuardado(@Valid @RequestBody Guardado datos, HttpServletRequest request) {
+        var usuario = usuarioActual(request);
+        var post = buscarPost(datos.postId());
+        if (!post.guardados.add(usuario)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        return vistaPost(post, usuario);
+    }
+
+    @DeleteMapping("/posts/{id}/guardado")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void eliminarGuardado(@PathVariable Long id, HttpServletRequest request) {
+        var usuario = usuarioActual(request);
+        buscarPost(id).guardados.remove(usuario);
+    }
+
     @PutMapping("/posts/{id}/guardado")
     PostVista marcarGuardado(@PathVariable Long id, @Valid @RequestBody Marca marca, HttpServletRequest request) {
         var usuario = usuarioActual(request);

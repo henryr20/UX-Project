@@ -287,6 +287,9 @@ Todas las rutas de la tabla parten de `/api`. Las rutas de perfil, publicaciones
 | DELETE | `/posts/{id}` | Eliminar una publicación propia |
 | PUT | `/posts/{id}/like` | Activar o quitar Me gusta con `activo` |
 | PUT | `/posts/{id}/guardado` | Guardar o desguardar con `activo` |
+| GET | `/posts/guardados` | Listar los guardados de la cuenta |
+| POST | `/posts/guardados` | Guardar una publicación con `postId` positivo. Devuelve `409` si ya estaba guardada |
+| DELETE | `/posts/{id}/guardado` | Quitar el guardado de la cuenta |
 | GET | `/soporte` | Listar las consultas propias |
 | GET | `/soporte/{id}` | Leer una consulta propia |
 | POST | `/soporte` | Crear consulta con `asunto` y `mensaje` |

@@ -25,6 +25,9 @@ interface Consultas extends JpaRepository<Soporte,Long> {
 interface Posts extends JpaRepository<PostComunidad,Long> {
     List<PostComunidad> findAllByOrderByIdDesc();
 
+    @Query("select p from PostComunidad p where ?1 member of p.guardados order by p.id desc")
+    List<PostComunidad> guardadosPor(Usuario usuario);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PostComunidad p where p.id = ?1")
     Optional<PostComunidad> buscarParaEditar(Long id);
