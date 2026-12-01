@@ -7,7 +7,7 @@ import { sesionActiva } from '../api';
 @Component({
   standalone: true,
   imports: [CourseCard],
-  template: `<section class="wrap">
+  template: `<section class="wrap wrap-wide">
     <div class="home-heading">
       <h1>Inicio</h1>
       <p>Aprende modelado 3D a tu ritmo.</p>
@@ -51,7 +51,7 @@ import { sesionActiva } from '../api';
           [attr.srcset]="temaClaro()
             ? 'images/portada-geometria-640.webp 640w, images/portada-geometria.webp 1280w'
             : 'images/portada-geometria-oscura-640.webp 640w, images/portada-geometria-oscura.webp 1280w'"
-          sizes="(max-width: 800px) 90vw, (max-width: 1333px) 46vw, 610px"
+          sizes="(min-width: 1440px) 700px, (max-width: 800px) 90vw, (max-width: 1333px) 46vw, 610px"
           width="1280"
           height="853"
           alt="Cubo, esfera y cilindro con materiales de distintos colores"

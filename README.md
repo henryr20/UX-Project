@@ -92,7 +92,7 @@ Abre [http://localhost:4200](http://localhost:4200). El frontend llama a la API 
 | `/ayuda` | Manual HelpNDoc con contenido, índice y búsqueda |
 | Otras rutas | Página 404 |
 
-La sesión se mantiene mediante una cookie. Las contraseñas se almacenan como hashes BCrypt y las peticiones que modifican datos incluyen un token CSRF obtenido de `/api/csrf`.
+Al iniciar sesión, la API emite un token de autenticación en una cookie HttpOnly. Caduca tras 5 minutos sin peticiones autenticadas. Las contraseñas se almacenan como hashes BCrypt y las peticiones de escritura incluyen además el token CSRF de `/api/csrf`.
 
 La página de Ayuda explica el acceso, las publicaciones, los filtros y la gestión del perfil.
 
@@ -293,7 +293,11 @@ Todas las rutas de la tabla parten de `/api`. Las rutas de perfil, publicaciones
 
 #### Sesión, seguridad y validaciones
 
-La sesión guarda el identificador del usuario en el servidor. El navegador conserva su cookie, configurada con `HttpOnly` y `SameSite=Lax`, y la envía mediante `credentials: 'include'`. Tras autenticar, se cambia el identificador de sesión.
+Tras autenticar, se cambia el identificador de sesión y se emite un token aleatorio de 256 bits en la cookie `POLYFORGE_TOKEN`. La cookie usa `HttpOnly`, `SameSite=Lax` y `Secure` en HTTPS. El navegador la envía mediante `credentials: 'include'` y la API valida el token contra la sesión del servidor en cada petición protegida.
+
+Una petición protegida con token válido renueva el plazo de 5 minutos. Las peticiones públicas y la obtención del token CSRF no renuevan ese plazo. Una petición protegida con el token caducado devuelve `401`; cerrar sesión o borrar la cuenta revoca el token y elimina la cookie.
+
+La web consulta el tiempo restante en `GET /api/sesion` y programa una comprobación al cumplirse el plazo. Esta consulta no renueva el token. Cuando la sesión caduca, la web muestra un aviso y abre el formulario de acceso si el usuario estaba en Comunidad o Mi perfil.
 
 Antes de una petición de escritura, el cliente consulta `GET /api/csrf`, conserva la cookie y envía el token en la cabecera indicada por `headerName`. Spring Security comprueba ese token. Las contraseñas se guardan con BCrypt y se comprueban mediante `matches`.
 
@@ -336,7 +340,7 @@ Si falla la base de datos, revisa MySQL y las variables de conexión. Si la web 
 
 #### Registro y acceso
 
-El registro pide correo, contraseña de al menos ocho caracteres y confirmación. Pulsa **Registrarme** y, después de la confirmación, inicia sesión. Los errores de credenciales o de correo duplicado se muestran junto al formulario. La sesión se conserva mediante una cookie.
+El registro pide correo, contraseña de al menos ocho caracteres y confirmación. Pulsa **Registrarme** y, después de la confirmación, inicia sesión. Los errores de credenciales o de correo duplicado se muestran junto al formulario. Si pasan 5 minutos sin peticiones autenticadas, la web avisa automáticamente de que debes volver a iniciar sesión.
 
 <img src="docs/imagenes/usuario-registro.png" alt="Formulario de registro con correo, contraseña y confirmación" width="340" />
 <img src="docs/imagenes/usuario-acceso.png" alt="Formulario de acceso por correo y contraseña" width="340" />
@@ -459,7 +463,7 @@ public/
 | Comunidad | Jetpack Compose | Listado, guardados, likes y borrado de publicaciones propias |
 | Editor | XML Views | Crear y editar una publicación |
 
-Las actividades gestionan la interfaz y delegan las llamadas a la API en la capa de datos. La app usa la cookie de sesión y el token CSRF del backend. El emulador usa `http://10.0.2.2:8080/api` para acceder al servidor del PC.
+Las actividades gestionan la interfaz y delegan las llamadas a la API en la capa de datos. La app conserva las cookies de sesión y de autenticación y envía el token CSRF en las peticiones de escritura. El emulador usa `http://10.0.2.2:8080/api` para acceder al servidor del PC.
 
 En un móvil físico de la misma red, configura `polyforgeApiUrl=http://IP_DEL_PC:8080/api` en las propiedades de Gradle y recompila. El acceso HTTP está habilitado en la compilación de depuración para las pruebas locales.
 

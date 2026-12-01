@@ -20,7 +20,7 @@ interface Post {
   imports: [FormsModule, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="wrap">
+    <section class="wrap" [class.wrap-wide]="!perfil">
       <header class="intro-comunidad">
         <p class="hint">POLYFORGE</p>
         <h1>{{ perfil ? 'Mi perfil' : 'Comunidad' }}</h1>
@@ -193,7 +193,7 @@ interface Post {
     </section>
   `,
   styles: `
-    .wrap { max-width: 900px; }
+    .wrap { --wrap-max-width: 900px; }
     .intro-comunidad { border-bottom: 1px solid var(--line); margin-bottom: 24px; padding-bottom: 12px; }
     .intro-comunidad .hint { color: var(--purple); letter-spacing: .14em; font-weight: 700; }
     .panel { border-radius: var(--radius-card); }

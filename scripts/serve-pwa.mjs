@@ -35,6 +35,11 @@ function proxyApi(req, res) {
   const headers = { ...req.headers, host: 'localhost:8080' };
   delete headers.connection;
   const upstream = request({ hostname: 'localhost', port: 8080, path: req.url, method: req.method, headers }, (reply) => {
+    const cookies = reply.headers['set-cookie'];
+    if (cookies) {
+      reply.headers['set-cookie'] = cookies.map(cookie =>
+        /;\s*secure(?:;|$)/i.test(cookie) ? cookie : cookie + '; Secure');
+    }
     res.writeHead(reply.statusCode ?? 502, reply.headers);
     reply.pipe(res);
   });

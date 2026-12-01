@@ -5,7 +5,7 @@
 | Apartado | Implementación |
 | --- | --- |
 | Navegación | Inicio, Cursos, Comunidad, Ayuda, perfil, login, registro y ruta 404 |
-| Acceso | Registro con correo único, contraseña BCrypt, cookie de sesión y protección CSRF |
+| Acceso | Registro con correo único, contraseña BCrypt, token de autenticación en cookie HttpOnly, aviso automático tras 5 minutos de inactividad y protección CSRF |
 | Ayuda | Proyecto HelpNDoc, seis páginas, índice, palabras clave, buscador e imágenes |
 | Imágenes | Portadas distintas para cada curso, WebP, tamaños adaptados y carga diferida |
 | Personalización | Categoría preferida guardada en la cuenta y aplicada al catálogo |

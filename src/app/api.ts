@@ -2,6 +2,12 @@ import { signal } from '@angular/core';
 
 // Indicador para la interfaz. La API comprueba la sesión real en el servidor.
 export const sesionActiva = signal(false);
+export const sesionCaducada = signal(false);
+
+export function caducarSesion() {
+  if (sesionActiva()) sesionCaducada.set(true);
+  sesionActiva.set(false);
+}
 
 const base = location.protocol === 'https:' ? '/api' : `http://${location.hostname}:8080/api`;
 
@@ -28,7 +34,10 @@ export async function api<T>(path: string, method = 'GET', body?: object): Promi
     signal: AbortSignal.timeout(12000),
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    if (response.status === 401 && path !== '/sesion') caducarSesion();
+    throw new ApiError(response.status);
+  }
   return response.headers.get('content-type')?.includes('application/json')
     ? response.json()
     : undefined as T;

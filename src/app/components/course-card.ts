@@ -17,7 +17,7 @@ export interface Course {
         [src]="course().image"
         [alt]="course().imageAlt"
         [attr.srcset]="course().image.replace('.webp', '-384.webp') + ' 384w, ' + course().image + ' 768w'"
-        sizes="(max-width: 540px) 90vw, (max-width: 900px) 45vw, (max-width: 1333px) 29vw, 380px"
+        sizes="(min-width: 1440px) 470px, (max-width: 540px) 90vw, (max-width: 900px) 45vw, (max-width: 1333px) 29vw, 380px"
         width="768"
         height="512"
         loading="lazy"

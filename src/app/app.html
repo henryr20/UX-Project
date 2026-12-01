@@ -62,6 +62,11 @@
     </button>
   </nav>
 </header>
+@if (sesionCaducada()) {
+  <p class="connection" role="alert">
+    Tu sesión ha caducado. <a routerLink="/login">Vuelve a iniciar sesión</a>.
+  </p>
+}
 @if (!online()) {
   <p class="connection" role="alert">Sin conexión. Algunas páginas pueden no estar disponibles.</p>
 }

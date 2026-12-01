@@ -3,6 +3,7 @@ package es.polyforge;
 import java.time.Instant;
 import java.util.*;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.*;
@@ -16,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 @Transactional
 class Api {
+    private static final String COOKIE_TOKEN = "POLYFORGE_TOKEN";
+    private static final String ATRIBUTO_ACCESO = "acceso";
     private final Usuarios usuarios;
     private final Codigos codigos;
     private final Consultas consultas;
@@ -60,7 +63,8 @@ class Api {
 
     @PostMapping("/sesion")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void iniciarSesion(@Valid @RequestBody Credenciales datos, HttpServletRequest request) {
+    void iniciarSesion(@Valid @RequestBody Credenciales datos, HttpServletRequest request,
+            HttpServletResponse response) {
         validarLongitud(datos.password());
         var usuario = usuarios.buscarPorEmail(normalizar(datos.email()))
             // BCrypt comprueba la contraseña contra el hash almacenado. Se devuelve el mismo 401 en ambos fallos.
@@ -69,7 +73,19 @@ class Api {
         var session = request.getSession();
         // Cambiamos el ID anterior al autenticar para evitar la fijación de sesión.
         request.changeSessionId();
-        session.setAttribute("usuario", usuario.id);
+        if (session.getAttribute(ATRIBUTO_ACCESO) instanceof SesionActiva anterior) anterior.revocar();
+        var acceso = new SesionActiva(usuario.id, Instant.now());
+        session.setMaxInactiveInterval(Math.toIntExact(SesionActiva.INACTIVIDAD.toSeconds()));
+        session.setAttribute(ATRIBUTO_ACCESO, acceso);
+        escribirToken(request, response, acceso.token);
+    }
+
+    @GetMapping("/sesion")
+    ResponseEntity<Map<String, Long>> consultarSesion(HttpServletRequest request) {
+        var restante = accesoActual(request).tiempoRestante(leerToken(request), Instant.now());
+        if (restante.isZero()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(Map.of("restanteMs", Math.max(1, restante.toMillis())));
     }
 
     private static void validarLongitud(String password) {
@@ -141,7 +157,7 @@ class Api {
 
     @DeleteMapping("/usuarios/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void eliminarPerfil(HttpServletRequest request) {
+    void eliminarPerfil(HttpServletRequest request, HttpServletResponse response) {
         var u = usuarioActual(request);
         consultas.deleteByUsuarioId(u.id);
         codigos.deleteByUsuarioId(u.id);
@@ -154,14 +170,25 @@ class Api {
             }
         }
         usuarios.delete(u);
-        request.getSession(false).invalidate();
+        salir(request, response);
     }
 
     @DeleteMapping("/sesion")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void salir(HttpServletRequest request) {
+    void salir(HttpServletRequest request, HttpServletResponse response) {
         var session = request.getSession(false);
-        if (session != null) session.invalidate();
+        if (session != null) {
+            if (session.getAttribute(ATRIBUTO_ACCESO) instanceof SesionActiva acceso) acceso.revocar();
+            session.invalidate();
+        }
+        escribirToken(request, response, null);
+    }
+
+    private static void escribirToken(HttpServletRequest request, HttpServletResponse response, String token) {
+        var cookie = ResponseCookie.from(COOKIE_TOKEN, token == null ? "" : token)
+            .path("/api").httpOnly(true).secure(request.isSecure()).sameSite("Lax");
+        if (token == null) cookie.maxAge(0);
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.build().toString());
     }
 
     @GetMapping("/soporte")
@@ -280,12 +307,26 @@ class Api {
     }
 
     private Usuario usuarioActual(HttpServletRequest request) {
-        // La cookie identifica la sesión existente. getSession(false) evita crear otra si falta.
-        var session = request.getSession(false);
-        if (session == null || !(session.getAttribute("usuario") instanceof Long id)) {
+        var acceso = accesoActual(request);
+        if (!acceso.validar(leerToken(request), Instant.now())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        return usuarios.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        return usuarios.findById(acceso.usuarioId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    private SesionActiva accesoActual(HttpServletRequest request) {
+        var session = request.getSession(false);
+        if (session == null || !(session.getAttribute(ATRIBUTO_ACCESO) instanceof SesionActiva acceso)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        return acceso;
+    }
+
+    private static String leerToken(HttpServletRequest request) {
+        var cookies = request.getCookies();
+        return cookies == null ? null : Arrays.stream(cookies)
+            .filter(cookie -> COOKIE_TOKEN.equals(cookie.getName()))
+            .findFirst().map(cookie -> cookie.getValue()).orElse(null);
     }
 
     private Soporte buscar(Long id, HttpServletRequest request) {

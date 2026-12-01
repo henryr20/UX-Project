@@ -1,8 +1,8 @@
-import { Component, signal, HostListener } from '@angular/core';
-import { api, sesionActiva } from './api';
+import { Component, effect, HostListener, inject, signal } from '@angular/core';
+import { api, ApiError, caducarSesion, sesionActiva, sesionCaducada } from './api';
 import { temaClaro } from './theme';
 import { Icon } from './components/icon';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
@@ -11,7 +11,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   styleUrl: './app.scss',
 })
 export class App {
+  private readonly router = inject(Router);
   readonly sesionActiva = sesionActiva;
+  readonly sesionCaducada = sesionCaducada;
   menuOpen = signal(false);
   light = temaClaro;
   closeMenu(restoreFocus = false) {
@@ -33,6 +35,36 @@ export class App {
   online = signal(navigator.onLine);
   constructor() {
     void api('/usuarios/me').then(() => sesionActiva.set(true)).catch(() => {});
+    effect((limpiar) => {
+      if (!sesionActiva()) return;
+      sesionCaducada.set(false);
+
+      let vigente = true;
+      let temporizador: ReturnType<typeof setTimeout>;
+      limpiar(() => {
+        vigente = false;
+        clearTimeout(temporizador);
+      });
+
+      const comprobarSesion = async () => {
+        let restanteMs = 5000;
+        try {
+          ({ restanteMs } = await api<{ restanteMs: number }>('/sesion'));
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
+            if (vigente) caducarSesion();
+            return;
+          }
+        }
+        if (vigente) temporizador = setTimeout(comprobarSesion, restanteMs);
+      };
+      void comprobarSesion();
+    });
+    effect(() => {
+      if (!sesionCaducada()) return;
+      const ruta = this.router.url.split(/[?#]/)[0];
+      if (ruta === '/comunidad' || ruta === '/perfil') void this.router.navigateByUrl('/login');
+    });
     try {
       this.light.set(localStorage.getItem('polyforge-theme') === 'light');
     } catch {}

@@ -80,9 +80,17 @@ p {
   line-height: 1.6;
 }
 .wrap {
-  max-width: 1200px;
+  max-width: var(--wrap-max-width, 1200px);
   margin: auto;
   padding: 40px 5%;
+}
+@media (min-width: 1440px) {
+  .wrap {
+    padding-inline: 40px;
+  }
+  .wrap-wide {
+    max-width: 1520px;
+  }
 }
 .panel {
   border: 1px solid var(--line);

@@ -1,7 +1,10 @@
 es\polyforge\Api$Consulta.class
+es\polyforge\Api$AprendizajeVista.class
 es\polyforge\Usuario.class
+es\polyforge\Api$LeccionEstado.class
 es\polyforge\Api$Marca.class
 es\polyforge\Codigos.class
+es\polyforge\Api$Preferencia.class
 es\polyforge\PolyForge.class
 es\polyforge\Api$ConsultaVista.class
 es\polyforge\Api$Credenciales.class

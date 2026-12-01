@@ -6,7 +6,7 @@ import { sesionActiva } from '../api';
 
 @Component({
   imports: [RouterLink],
-  template: `<section class="wrap cursos-page">
+  template: `<section class="wrap cursos-page" [class.wrap-wide]="!id()">
     @if (curso(); as actual) {
       <a routerLink="/cursos">← Todos los cursos</a>
       <h1>{{ actual.name }}</h1>
@@ -68,14 +68,17 @@ import { sesionActiva } from '../api';
       <div class="course-grid">
         @for (curso of visibles(); track curso.id; let primero = $first) {
           <article class="panel curso-resumen">
-            <img
-              [src]="curso.image.replace('.webp', '-384.webp')"
-              [alt]="curso.imageAlt"
-              width="384"
-              height="256"
-              [attr.loading]="primero ? 'eager' : 'lazy'"
-              [attr.fetchpriority]="primero ? 'high' : 'auto'"
-            />
+            <picture>
+              <source media="(min-width: 1440px)" [attr.srcset]="curso.image" />
+              <img
+                [src]="curso.image.replace('.webp', '-384.webp')"
+                [alt]="curso.imageAlt"
+                width="384"
+                height="256"
+                [attr.loading]="primero ? 'eager' : 'lazy'"
+                [attr.fetchpriority]="primero ? 'high' : 'auto'"
+              />
+            </picture>
             <p class="hint">{{ curso.category }}</p>
             <h2>{{ curso.name }}</h2>
             <p>{{ curso.progress }} % completado · 3 lecciones</p>
@@ -98,7 +101,7 @@ import { sesionActiva } from '../api';
       margin-top: 20px;
     }
     .cursos-page {
-      max-width: 1100px;
+      --wrap-max-width: 1100px;
     }
     .portada-curso {
       width: 100%;
