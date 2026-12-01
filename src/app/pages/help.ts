@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
 
@@ -13,10 +13,14 @@ const paginas: Record<string, string> = {
 };
 
 @Component({
+  imports: [RouterLink],
   template: `<section class="wrap ayuda-integrada">
     <h1>Ayuda</h1>
     <p>Consulta los temas, el índice de palabras o el buscador del manual.</p>
-    <p><a [href]="enlace()">Abrir ayuda en página completa</a></p>
+    <p class="enlaces-ayuda">
+      <a [href]="enlace()">Abrir ayuda en página completa</a>
+      <a routerLink="/ayuda/soporte">Mis consultas de soporte</a>
+    </p>
     <iframe
       [src]="recurso()"
       title="Manual de ayuda de PolyForge con contenido, índice y búsqueda"
@@ -26,6 +30,7 @@ const paginas: Record<string, string> = {
     .ayuda-integrada {
       max-width: 1400px;
     }
+    .enlaces-ayuda { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
     iframe {
       display: block;
       width: 100%;

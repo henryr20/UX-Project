@@ -37,7 +37,16 @@ export const routes: Routes = [
     title: 'Ayuda · PolyForge',
     loadComponent: () => import('./pages/help').then((m) => m.Help),
   },
-  { path: 'ayuda/:tema', title: 'Ayuda · PolyForge', loadComponent: () => import('./pages/help').then(m => m.Help) },
+  {
+    path: 'ayuda/soporte',
+    title: 'Mis consultas · PolyForge',
+    loadComponent: () => import('./pages/soporte').then((m) => m.Soporte),
+  },
+  {
+    path: 'ayuda/:tema',
+    title: 'Ayuda · PolyForge',
+    loadComponent: () => import('./pages/help').then((m) => m.Help),
+  },
   {
     path: '**',
     title: 'Página no encontrada · PolyForge',

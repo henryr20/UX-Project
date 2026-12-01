@@ -8,6 +8,27 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#18181d" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      (() => {
+        let claro = false;
+        try {
+          claro = localStorage.getItem('polyforge-theme') === 'light';
+        } catch {}
+        document.documentElement.dataset.theme = claro ? 'light' : 'dark';
+
+        const ruta = location.pathname.replace(/\/+$/, '');
+        if (ruta !== '' && ruta !== '/inicio') return;
+
+        const portada = claro ? 'images/portada-geometria' : 'images/portada-geometria-oscura';
+        const preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'image';
+        preload.fetchPriority = 'high';
+        preload.imageSrcset = `${portada}-640.webp 640w, ${portada}.webp 1280w`;
+        preload.imageSizes = '(min-width: 1440px) 700px, (max-width: 800px) 90vw, (max-width: 1333px) 46vw, 610px';
+        document.head.append(preload);
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

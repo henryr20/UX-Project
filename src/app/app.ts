@@ -34,7 +34,15 @@ export class App {
   }
   online = signal(navigator.onLine);
   constructor() {
-    void api('/usuarios/me').then(() => sesionActiva.set(true)).catch(() => {});
+    const recuperarSesion = () => {
+      void api('/usuarios/me').then(() => sesionActiva.set(true)).catch(() => {});
+    };
+    const ruta = location.pathname.replace(/\/+$/, '');
+    if ((ruta === '' || ruta === '/inicio') && typeof requestIdleCallback === 'function') {
+      requestIdleCallback(recuperarSesion, { timeout: 1000 });
+    } else {
+      recuperarSesion();
+    }
     effect((limpiar) => {
       if (!sesionActiva()) return;
       sesionCaducada.set(false);
@@ -63,12 +71,10 @@ export class App {
     effect(() => {
       if (!sesionCaducada()) return;
       const ruta = this.router.url.split(/[?#]/)[0];
-      if (ruta === '/comunidad' || ruta === '/perfil') void this.router.navigateByUrl('/login');
+      if (ruta === '/comunidad' || ruta === '/perfil' || ruta === '/ayuda/soporte') {
+        void this.router.navigateByUrl('/login');
+      }
     });
-    try {
-      this.light.set(localStorage.getItem('polyforge-theme') === 'light');
-    } catch {}
-    document.documentElement.dataset['theme'] = this.light() ? 'light' : 'dark';
   }
   toggleTheme() {
     this.light.update((value) => !value);

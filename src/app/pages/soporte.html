@@ -1,0 +1,74 @@
+<section class="wrap soporte" aria-labelledby="titulo-soporte">
+  <a routerLink="/ayuda">Volver a Ayuda</a>
+  <h1 id="titulo-soporte">Mis consultas de soporte</h1>
+
+  @switch (estado()) {
+    @case ('cargando') {
+      <p role="status">Cargando tus consultas…</p>
+    }
+    @case ('sin-sesion') {
+      <p class="panel">Para ver o crear consultas, <a routerLink="/login">inicia sesión</a>.</p>
+    }
+    @case ('error') {
+      <p role="alert">No se pudieron cargar tus consultas. Comprueba la conexión.</p>
+      <button type="button" (click)="cargar()">Reintentar</button>
+    }
+    @case ('listo') {
+      <p>Las consultas se guardan en tu cuenta y puedes recuperarlas al volver a entrar.</p>
+      @if (aviso()) { <p class="mensaje-exito" role="status">{{ aviso() }}</p> }
+      <form class="panel" #formulario="ngForm" (ngSubmit)="guardar(formulario)">
+        <h2>{{ editando() === null ? 'Nueva consulta' : 'Editar consulta' }}</h2>
+        <fieldset [disabled]="ocupada()">
+          <label for="asunto">Asunto</label>
+          <input #campoAsunto id="asunto" name="asunto" [(ngModel)]="asunto" required maxlength="120" aria-describedby="limite-asunto" />
+          <small id="limite-asunto" class="hint">Hasta 120 caracteres.</small>
+
+          <label for="mensaje-soporte">Mensaje</label>
+          <textarea id="mensaje-soporte" name="mensaje" [(ngModel)]="mensaje" required maxlength="4000" rows="4"
+            aria-describedby="limite-mensaje"></textarea>
+          <small id="limite-mensaje" class="hint">Hasta 4000 caracteres.</small>
+
+          @if (error() && !pendiente()) { <p class="mensaje-error" role="alert">{{ error() }}</p> }
+          <div class="acciones">
+            <button type="submit" class="primary">
+              {{ editando() === null ? 'Crear consulta' : 'Guardar cambios' }}
+            </button>
+            @if (editando() !== null) {
+              <button type="button" (click)="cancelar()">Cancelar edición</button>
+            }
+          </div>
+        </fieldset>
+      </form>
+
+      <section class="listado" aria-labelledby="consultas-guardadas">
+        <h2 id="consultas-guardadas">Consultas guardadas</h2>
+        @for (consulta of consultas(); track consulta.id) {
+          <article class="panel consulta">
+            <h3>{{ consulta.asunto }}</h3>
+            <time class="hint" [attr.datetime]="consulta.creado">{{ fecha(consulta.creado) }}</time>
+            <p>{{ consulta.mensaje }}</p>
+            <div class="acciones">
+              <button type="button" [disabled]="ocupada()" (click)="editar(consulta, campoAsunto)"
+                [attr.aria-label]="'Editar consulta: ' + consulta.asunto">Editar</button>
+              <button type="button" [disabled]="ocupada()" (click)="pedirBorrado(consulta, confirmacion)"
+                [attr.aria-label]="'Eliminar consulta: ' + consulta.asunto">Eliminar</button>
+            </div>
+          </article>
+        } @empty {
+          <p>Aún no tienes consultas guardadas.</p>
+        }
+      </section>
+    }
+  }
+
+  <dialog #confirmacion aria-labelledby="titulo-borrado" (close)="pendiente.set(null)"
+    (cancel)="ocupada() && $event.preventDefault()">
+    <h2 id="titulo-borrado">Eliminar consulta</h2>
+    <p>¿Quieres eliminar «{{ pendiente()?.asunto }}»? Esta acción es permanente.</p>
+    @if (error()) { <p class="mensaje-error" role="alert">{{ error() }}</p> }
+    <div class="acciones">
+      <button type="button" autofocus [disabled]="ocupada()" (click)="confirmacion.close()">Cancelar</button>
+      <button type="button" class="peligro" [disabled]="ocupada()" (click)="borrar(confirmacion)">Eliminar consulta</button>
+    </div>
+  </dialog>
+</section>

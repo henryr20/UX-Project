@@ -90,6 +90,7 @@ Abre [http://localhost:4200](http://localhost:4200). El frontend llama a la API 
 | `/comunidad` | Publicaciones y guardadas |
 | `/perfil` | Cuenta y publicaciones propias |
 | `/ayuda` | Manual HelpNDoc con contenido, índice y búsqueda |
+| `/ayuda/soporte` | Consultas de soporte de la cuenta |
 | Otras rutas | Página 404 |
 
 Al iniciar sesión, la API emite un token de autenticación en una cookie HttpOnly. Caduca tras 5 minutos sin peticiones autenticadas. Las contraseñas se almacenan como hashes BCrypt y las peticiones de escritura incluyen además el token CSRF de `/api/csrf`.
@@ -196,7 +197,7 @@ Tabla `soporte`, mapeada por `Soporte`.
 | `mensaje` | `String` | Obligatorio y hasta 4.000 caracteres |
 | `creado` | `Instant` | Fecha obligatoria asignada por el servidor al crear la consulta |
 
-El backend ofrece el CRUD de soporte. La pantalla Ayuda de la web actual presenta preguntas frecuentes.
+En **Ayuda → Mis consultas de soporte**, el usuario autenticado puede crear, consultar, editar y borrar sus consultas. Angular utiliza la API `/api/soporte`. Spring Boot filtra las operaciones por el propietario y JPA guarda los cambios en la tabla `soporte`.
 
 #### Código de verificación
 
@@ -244,7 +245,8 @@ El visitante puede registrarse, iniciar sesión y consultar Ayuda. El usuario au
 | Publicar y consultar proyectos | Guarda título y descripción y devuelve las publicaciones ordenadas de más reciente a más antigua |
 | Editar o borrar una publicación | Comprueba que pertenezca al usuario de la sesión y aplica la operación |
 | Dar Me gusta o guardar contenido | Actualiza la relación entre usuario y publicación y devuelve las marcas actualizadas |
-| Gestionar consultas de soporte por API | Permite crear, consultar, editar y borrar las consultas del usuario |
+| Gestionar consultas desde Ayuda | Permite crear, consultar, editar y borrar las consultas de la cuenta autenticada |
+| Guardar preferencias y progreso | Persiste la categoría preferida y las lecciones completadas de la cuenta |
 | Cerrar sesión | Invalida la sesión del servidor |
 | Eliminar su cuenta | Retira los datos asociados, elimina la cuenta y cierra la sesión |
 
@@ -320,6 +322,16 @@ Al borrar una cuenta, se eliminan sus consultas, códigos y publicaciones. Tambi
 
 Se verificó el arranque con Java 21, Maven y MariaDB, el registro, el acceso y el CRUD de publicaciones. También se comprobaron likes y guardados. Estas pruebas utilizaron una base temporal con datos de ejemplo, que se retiró al finalizar. El proyecto todavía carece de una batería de pruebas automatizadas del backend.
 
+En una base temporal de MariaDB con dos cuentas de prueba se verificó:
+
+| Prueba | Resultado |
+| --- | --- |
+| Crear, consultar, editar y borrar una consulta | Las operaciones se reflejan en la base de datos. |
+| Consultar, editar o borrar una consulta ajena | La API devuelve `404`. Cada cuenta solo ve su propio listado. |
+| Enviar un asunto vacío o consultar sin sesión | La API devuelve `400` o `401`, respectivamente. |
+| Cerrar sesión y volver a entrar tras guardar una preferencia y completar una lección | La categoría y el progreso se recuperan desde la base de datos. |
+| Eliminar una cuenta con consultas y progreso | Se borran sus datos asociados y se conservan los de la otra cuenta. |
+
 ### Manuales de instalación y usuario
 
 Los dos manuales PDF se entregan por separado en el campus. Las instrucciones y capturas siguientes permiten instalar y utilizar el proyecto desde el repositorio.
@@ -362,6 +374,8 @@ Escribe parte del título o de la descripción en **Buscar publicaciones**, hast
 Si no hay coincidencias, cambia el texto o limpia el campo. Si falla la carga inicial, revisa la conexión y pulsa **Reintentar**. Si la sesión caduca, vuelve a Acceder.
 
 #### Perfil, navegación y ayuda
+
+En **Ayuda → Mis consultas de soporte**, escribe un asunto y un mensaje y pulsa **Crear consulta**. Puedes volver a verla en **Consultas guardadas**, usar **Editar** para modificarla o pulsar **Eliminar** y confirmar el borrado.
 
 En **Mi perfil**, puedes ver tus publicaciones, cambiar el correo con la contraseña actual, guardar la categoría preferida y cerrar sesión. **Eliminar cuenta** pide confirmación y elimina la cuenta y sus datos asociados. La cabecera enlaza las pantallas y el menú móvil muestra las mismas opciones.
 
