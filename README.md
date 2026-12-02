@@ -8,12 +8,22 @@ Proyecto de una web de aprendizaje de modelado 3D, texturizado e iluminación, c
 
 El catálogo contiene tres cursos introductorios con nueve lecciones y prácticas. El progreso se calcula a partir de las lecciones completadas y se guarda en la cuenta.
 
-## Repositorio y seguimiento
+## Contenido
 
-- [Repositorio de PolyForge](https://github.com/henryr20/UX-Project).
-- [Tablero de tareas del proyecto](https://app.notion.com/p/4077ad838e1e80fea025f905af47f8f5?v=4077ad838e1e805dbe1a000cc0f5d6bc).
-
-El historial de Git y el tablero permiten revisar los cambios y las tareas. Para la entrega, debe comprobarse que la profesora tiene acceso a ambos.
+- [Funcionalidades](#funcionalidades)
+- [Tecnologías](#tecnologías)
+- [Instalación y ejecución](#instalación-y-ejecución)
+- [Guía de uso](#guía-de-uso)
+- [Casos de uso](#casos-de-uso)
+- [Arquitectura del proyecto](#arquitectura-del-proyecto)
+- [Modelo de datos](#modelo-de-datos)
+- [Persistencia y mapeo ORM](#persistencia-y-mapeo-orm)
+- [API y seguridad](#api-y-seguridad)
+- [Aplicación Android](#aplicación-android)
+- [Pruebas y validación](#pruebas-y-validación)
+- [Rendimiento e impacto digital](#rendimiento-e-impacto-digital)
+- [Repositorio y seguimiento](#repositorio-y-seguimiento)
+- [Autor](#autor)
 
 ## Funcionalidades
 
@@ -53,7 +63,7 @@ git clone https://github.com/henryr20/UX-Project.git
 cd UX-Project
 ```
 
-### 1. Backend
+### Configurar y ejecutar el backend
 
 La configuración por defecto conecta con `localhost:3306`, usuario `root` y contraseña vacía. Crea la base de datos `polyforge` si el usuario tiene permisos; Hibernate crea o actualiza las tablas.
 
@@ -78,7 +88,7 @@ También puedes abrir `backend/pom.xml` en IntelliJ IDEA, seleccionar JDK 21 y e
 
 La API se sirve en `http://localhost:8080/api`.
 
-### 2. Frontend
+### Instalar y ejecutar el frontend
 
 En otra terminal, desde la raíz del proyecto:
 
@@ -89,7 +99,44 @@ npm start
 
 Abre [http://localhost:4200](http://localhost:4200). El frontend llama a la API en el puerto `8080` del mismo servidor indicado en la URL del navegador. Para probar el registro, el perfil y la comunidad, mantén el backend y la base de datos en marcha.
 
-## Uso
+### Comprobar la instalación y resolver problemas
+
+Después de iniciar MySQL, Spring Boot y Angular, abre `http://localhost:4200`. Crea una cuenta desde **Acceder → Regístrate**, inicia sesión y publica en Comunidad. Recarga el listado para comprobar la persistencia. Las capturas de los manuales se obtuvieron con datos de ejemplo en una base temporal de MariaDB.
+
+![Inicio tras ejecutar la aplicación](docs/imagenes/instalacion-inicio.png)
+
+Si utilizas MariaDB de XAMPP, puedes seleccionar su controlador mediante esta variable de entorno en PowerShell antes de ejecutar el backend.
+
+```powershell
+$env:DB_URL='jdbc:mariadb://localhost:3306/polyforge?createDatabaseIfNotExist=true'
+```
+
+Si falla la base de datos, revisa MySQL y las variables de conexión. Si la web abre pero la API falla, revisa que el backend siga en el puerto 8080 y que el navegador use `localhost:4200`, el origen permitido por defecto. Para terminar, pulsa `Ctrl+C` en las terminales de Angular y Spring Boot y detén MySQL desde XAMPP.
+
+### Compilación de producción y vista previa HTTPS
+
+Ejecuta npm run build. Para probar HTTPS, necesitas el certificado local y su clave en tmp/https/localhost.pem y tmp/https/localhost-key.pem, o indicar sus rutas mediante POLYFORGE_TLS_CERT y POLYFORGE_TLS_KEY. El navegador debe confiar en el certificado utilizado.
+
+Arranca el backend con el origen de la vista previa permitido. En PowerShell, desde la carpeta backend, configura ANGULAR_ORIGIN antes de ejecutarlo.
+
+```powershell
+$env:ANGULAR_ORIGIN='https://localhost:8443'
+mvn spring-boot:run
+```
+
+Desde otra terminal en la raíz, ejecuta npm run preview:pwa. La dirección http://localhost:8081 redirige mediante 308 a https://localhost:8443. La vista previa comprime los recursos de texto con gzip o Brotli según lo que solicite el navegador.
+
+### Comandos disponibles
+
+Ejecutados desde la raíz del proyecto:
+
+| Comando | Descripción |
+| --- | --- |
+| `npm start` | Inicia Angular en modo desarrollo |
+| `npm run build` | Genera la compilación de producción en `dist/polyforge/` |
+| `npm run watch` | Compila en modo desarrollo y vuelve a compilar al guardar cambios |
+
+## Guía de uso
 
 1. Entra en **Acceder → Regístrate** y crea una cuenta. La contraseña debe tener al menos ocho caracteres.
 2. Inicia sesión con tu correo y contraseña.
@@ -109,13 +156,122 @@ Abre [http://localhost:4200](http://localhost:4200). El frontend llama a la API 
 | `/ayuda/soporte` | Consultas de soporte de la cuenta |
 | Otras rutas | Página 404 |
 
-Al iniciar sesión, la API emite un token de autenticación en una cookie HttpOnly. Caduca tras 5 minutos sin peticiones autenticadas. Las contraseñas se almacenan como hashes BCrypt y las peticiones de escritura incluyen además el token CSRF de `/api/csrf`.
+Las instrucciones siguientes describen las operaciones principales de la aplicación.
 
-La página de Ayuda explica el acceso, las publicaciones, los filtros y la gestión del perfil.
+### Registro y acceso
 
-## AED — Modelo de datos y acceso a datos
+El registro pide correo, contraseña de al menos ocho caracteres y confirmación. Pulsa **Registrarme** y, después de la confirmación, inicia sesión. Los errores de credenciales o de correo duplicado se muestran junto al formulario. Si pasan 5 minutos sin peticiones autenticadas, la web avisa automáticamente de que debes volver a iniciar sesión.
 
-PolyForge utiliza cuatro entidades JPA, dos tablas intermedias para likes y guardados y una tabla de colección para las lecciones completadas. Esta sección reúne el diseño, sus transformaciones y la implementación del ORM. Las instrucciones y capturas de instalación y uso se encuentran al final de la sección; además, los dos manuales se entregan como PDF separados.
+<img src="docs/imagenes/usuario-registro.png" alt="Formulario de registro con correo, contraseña y confirmación" width="340" />
+<img src="docs/imagenes/usuario-acceso.png" alt="Formulario de acceso por correo y contraseña" width="340" />
+
+### Publicaciones
+
+En Comunidad, pulsa **Nueva publicación**. El título admite hasta 120 caracteres y la descripción hasta 4.000. Ambos campos son obligatorios. **Publicar** guarda el contenido y **Cancelar** cierra el editor.
+
+![Editor de publicaciones con límites de longitud](docs/imagenes/usuario-editor.png)
+
+El lápiz abre la edición de una publicación propia. **Guardar cambios** aplica la modificación. La papelera abre una confirmación antes de borrar y **Cancelar** conserva el contenido. El corazón activa o quita un Me gusta y el marcador guarda o desguarda la publicación. **Actualizar** vuelve a pedir el listado.
+
+### Búsqueda, filtros y recuperación
+
+Escribe parte del título o de la descripción en **Buscar publicaciones**, hasta 120 caracteres. El filtro **Guardadas** muestra tus publicaciones guardadas y **Todas** vuelve al conjunto completo. El contador indica el filtro, el texto y el número de coincidencias. La **×** limpia el texto conservando el filtro. Cambiar el filtro conserva la búsqueda.
+
+![Búsqueda por texto combinada con Guardadas](docs/imagenes/usuario-busqueda.png)
+
+Si no hay coincidencias, cambia el texto o limpia el campo. Si falla la carga inicial, revisa la conexión y pulsa **Reintentar**. Si la sesión caduca, vuelve a Acceder.
+
+### Perfil, navegación y ayuda
+
+En **Ayuda → Mis consultas de soporte**, escribe un asunto y un mensaje y pulsa **Crear consulta**. Puedes volver a verla en **Consultas guardadas**, usar **Editar** para modificarla o pulsar **Eliminar** y confirmar el borrado.
+
+En **Mi perfil**, puedes ver tus publicaciones, cambiar el correo con la contraseña actual, guardar la categoría preferida y cerrar sesión. **Eliminar cuenta** pide confirmación y elimina la cuenta y sus datos asociados. La cabecera enlaza las pantallas y el menú móvil muestra las mismas opciones.
+
+El botón del sol o la luna cambia el tema y guarda la preferencia en el navegador. Puedes usar `Tab`, `Enter` y **Saltar al contenido** para navegar con teclado. Ayuda explica estas funciones y los pasos para recuperar una operación fallida. Cursos ofrece nueve lecciones con prácticas. Marcar una lección actualiza el progreso de Inicio y lo guarda en la cuenta. Las operaciones de Comunidad y el guardado de progreso requieren conexión.
+
+### Cursos, progreso y preferencias
+
+En Cursos, cada tarjeta abre tres lecciones con una práctica. El usuario puede marcar una lección como completada o pendiente. El radial de Inicio representa la proporción de lecciones completadas y las estadísticas indican el catálogo, las lecciones finalizadas y los cursos completados.
+
+![Curso con lecciones y progreso personal](docs/imagenes/final-curso.png)
+
+En Mi perfil, elige la categoría preferida y pulsa Guardar preferencia. Se conserva en la base de datos y se utiliza como filtro inicial de Cursos. Cada cuenta recupera sus propias preferencias y su avance.
+
+### Ayuda integrada y generación del manual
+
+La ruta Ayuda integra una exportación real de HelpNDoc Personal con seis páginas, índice de palabras, búsqueda e imágenes. El manual también puede abrirse en página completa. El proyecto editable está en [PolyForge.hnd](docs/ayuda/PolyForge.hnd).
+
+![Ayuda de HelpNDoc integrada en PolyForge](docs/imagenes/final-ayuda.png)
+
+Para regenerar la salida HTML, abre el proyecto en HelpNDoc o ejecuta el siguiente comando desde la raíz en PowerShell. El parámetro HelpNDoc permite indicar otra ruta de instalación.
+
+```powershell
+./scripts/generar-ayuda.ps1
+```
+
+El script prepara la plantilla morada y la traducción, y genera public/ayuda-web. La edición Personal conserva el aviso de licencia de HelpNDoc. Las pantallas y recursos visitados se guardan bajo demanda para su consulta offline.
+
+## Casos de uso
+
+[![Diagrama de casos de uso de PolyForge](docs/imagenes/aed-casos-uso.png)](docs/imagenes/aed-casos-uso.png)
+
+El visitante puede registrarse, iniciar sesión y consultar cursos y Ayuda. El usuario autenticado puede gestionar sus publicaciones y su perfil, guardar contenido, marcar Me gusta y cerrar sesión. La búsqueda por texto se realiza en el frontend Angular. El siguiente cuadro describe la intervención del backend en esas acciones y el CRUD de soporte disponible por API.
+
+| Acción del usuario | Intervención del backend |
+| --- | --- |
+| Registrarse e iniciar sesión | Valida los datos, crea el hash BCrypt y establece la sesión al autenticar |
+| Consultar y cambiar su correo | Recupera la cuenta de la sesión y verifica la contraseña actual antes del cambio |
+| Publicar y consultar proyectos | Guarda título y descripción y devuelve las publicaciones ordenadas de más reciente a más antigua |
+| Editar o borrar una publicación | Comprueba que pertenezca al usuario de la sesión y aplica la operación |
+| Dar Me gusta o guardar contenido | Actualiza la relación entre usuario y publicación y devuelve las marcas actualizadas |
+| Gestionar consultas desde Ayuda | Permite crear, consultar, editar y borrar las consultas de la cuenta autenticada |
+| Guardar preferencias y progreso | Persiste la categoría preferida y las lecciones completadas de la cuenta |
+| Cerrar sesión | Invalida la sesión del servidor |
+| Eliminar su cuenta | Retira los datos asociados, elimina la cuenta y cierra la sesión |
+
+La búsqueda por texto y el filtro Todas/Guardadas se realizan en Angular sobre el listado recibido. El backend conserva las publicaciones y las marcas que utiliza ese filtro.
+
+Para las acciones de cuenta, publicaciones, progreso y soporte, la precondición es disponer de una sesión válida. El usuario solicita la operación en la web, la API valida los datos y la propiedad del recurso, y el resultado se refleja en la interfaz. Una modificación rechazada no debe presentarse como completada. Los errores de validación devuelven `400`, la ausencia de sesión devuelve `401` y el acceso a una publicación o consulta ajena para modificarla devuelve `404`. Registro, inicio de sesión, consulta del catálogo y Ayuda no requieren una sesión previa.
+
+El diagrama incluye también consultar cursos y lecciones, marcar o desmarcar lecciones, guardar la categoría preferida y gestionar consultas de soporte. Los dos actores pueden consultar cursos y Ayuda; las operaciones sobre datos personales requieren autenticación. No se representa un administrador ni un proceso actual de verificación por correo, porque la aplicación no implementa esos flujos.
+
+## Arquitectura del proyecto
+
+### Estructura de carpetas
+
+```text
+src/
+├── app/
+│   ├── components/     Tarjetas de curso e iconos
+│   ├── pages/          Inicio, acceso, comunidad, perfil, ayuda y 404
+│   ├── api.ts          Peticiones a la API y estado de sesión
+│   ├── app.routes.ts   Rutas de navegación
+│   └── app.*           Componente principal, navegación y estilos
+└── styles.scss         Estilos compartidos y temas
+backend/
+├── pom.xml             Dependencias y configuración Maven
+└── src/main/           API, entidades, repositorios y configuración
+public/
+├── fonts/              Archivo original de Inter y licencia; sin carga en la web
+└── images/             Logotipo, portadas e imágenes de cursos
+```
+
+### Organización del backend
+
+| Archivo | Responsabilidad |
+| --- | --- |
+| [PolyForge.java](backend/src/main/java/es/polyforge/PolyForge.java) | Arranque de Spring Boot |
+| [Api.java](backend/src/main/java/es/polyforge/Api.java) | Endpoints, validaciones, sesión y operaciones de cada usuario |
+| [Security.java](backend/src/main/java/es/polyforge/Security.java) | CORS, CSRF y codificación de contraseñas |
+| [Repositories.java](backend/src/main/java/es/polyforge/Repositories.java) | Repositorios JPA y consultas |
+| [Usuario.java](backend/src/main/java/es/polyforge/Usuario.java) | Cuenta del usuario |
+| [PostComunidad.java](backend/src/main/java/es/polyforge/PostComunidad.java) | Publicación, autor, likes y guardados |
+| [Soporte.java](backend/src/main/java/es/polyforge/Soporte.java) | Consulta de soporte de un usuario |
+| [CodigoVerificacion.java](backend/src/main/java/es/polyforge/CodigoVerificacion.java) | Modelo conservado del acceso anterior por código |
+
+## Modelo de datos
+
+PolyForge utiliza cuatro entidades JPA, dos tablas intermedias para likes y guardados y una tabla de colección para las lecciones completadas. Esta sección reúne el diseño, sus transformaciones y la implementación del ORM. Las instrucciones y capturas se organizan en [Instalación y ejecución](#instalación-y-ejecución) y [Guía de uso](#guía-de-uso).
 
 Los cuatro diagramas se mantienen en el [archivo editable de draw.io](docs/diagramas/PolyForge_ER.drawio), con una página para E/R, UML, relacional y casos de uso. Las imágenes siguientes corresponden a las entidades y funciones actuales del código.
 
@@ -129,7 +285,7 @@ El diagrama utiliza rectángulos para las entidades, elipses para los atributos 
 
 En el modelo actualizado, un usuario puede tener de cero a muchas publicaciones, consultas y códigos; cada uno de esos registros pertenece a exactamente un usuario. Las relaciones de likes y guardados admiten de cero a muchos registros en ambos sentidos. Las lecciones completadas son una colección de identificadores del usuario, no una entidad Curso persistida.
 
-### Transformación a UML
+### Diagrama de clases UML
 
 [![Diagrama de clases UML de PolyForge](docs/imagenes/aed-uml.png)](docs/imagenes/aed-uml.png)
 
@@ -137,7 +293,7 @@ Las entidades del modelo E/R se transforman en las clases `Usuario`, `PostComuni
 
 El UML utiliza los nombres y tipos Java actuales: `creado` y `expira` son `Instant`; `intentos` es `int`, y `verificado` y `usado` son `boolean`. Las referencias a usuarios se representan mediante el tipo `Usuario`, no como identificadores sueltos. El símbolo `~` indica visibilidad de paquete y `+` indica visibilidad pública. Las asociaciones no añaden colecciones inversas que no existan en `Usuario`.
 
-### Transformación al modelo relacional
+### Modelo relacional
 
 [![Modelo relacional de PolyForge](docs/imagenes/aed-relacional.png)](docs/imagenes/aed-relacional.png)
 
@@ -173,11 +329,11 @@ usuario_leccion
 
 El aprendizaje utiliza `categoria_preferida` en `usuario` y la colección `usuario_leccion`. Los cursos y sus textos se definen en Angular; el backend valida los nueve identificadores de lección y conserva el avance de cada cuenta. Por ello, no se representan tablas de cursos o lecciones inexistentes en la persistencia actual.
 
-### Diccionario de datos y mapeo ORM
+## Persistencia y mapeo ORM
 
 El ORM relaciona los objetos Java con las tablas de la base de datos. `@Entity` identifica las entidades y `@Table` fija sus nombres. Sus identificadores son `Long`, marcados con `@Id` y generados mediante `GenerationType.IDENTITY`.
 
-#### Usuario
+### Usuario
 
 Tabla `usuario`, mapeada por `Usuario`.
 
@@ -192,7 +348,7 @@ Tabla `usuario`, mapeada por `Usuario`.
 
 El registro actual crea el hash de contraseña y la cuenta permite autenticarse con correo y contraseña. `verificado` se mantiene en el modelo y se devuelve en el perfil. El acceso actual no exige que su valor sea verdadero.
 
-#### Publicación
+### Publicación
 
 Tabla `post_comunidad`, mapeada por `PostComunidad`.
 
@@ -205,7 +361,7 @@ Tabla `post_comunidad`, mapeada por `PostComunidad`.
 | `likes` | `Set<Usuario>` | Usuarios que han marcado Me gusta |
 | `guardados` | `Set<Usuario>` | Usuarios que han guardado la publicación |
 
-#### Soporte
+### Soporte
 
 Tabla `soporte`, mapeada por `Soporte`.
 
@@ -219,7 +375,7 @@ Tabla `soporte`, mapeada por `Soporte`.
 
 En **Ayuda → Mis consultas de soporte**, el usuario autenticado puede crear, consultar, editar y borrar sus consultas. Angular utiliza la API `/api/soporte`. Spring Boot filtra las operaciones por el propietario y JPA guarda los cambios en la tabla `soporte`.
 
-#### Código de verificación
+### Código de verificación
 
 Tabla `codigo_verificacion`, mapeada por `CodigoVerificacion`.
 
@@ -234,7 +390,7 @@ Tabla `codigo_verificacion`, mapeada por `CodigoVerificacion`.
 
 Esta entidad y su repositorio proceden del acceso anterior por código. El controlador actual autentica mediante contraseña. Al eliminar una cuenta también retira sus posibles códigos almacenados.
 
-#### Relaciones y tablas intermedias
+### Relaciones y tablas intermedias
 
 | Relación | Mapeo | Clave o tabla asociada |
 | --- | --- | --- |
@@ -254,44 +410,7 @@ Los repositorios extienden `JpaRepository`, que proporciona operaciones como `sa
 
 El controlador utiliza `@Transactional` para agrupar las operaciones de cada petición. Hibernate detecta los cambios de las entidades gestionadas al completar la transacción. Las respuestas utilizan los registros `PostVista` y `ConsultaVista` para enviar los datos que necesita la interfaz.
 
-### Casos de uso
-
-[![Diagrama de casos de uso de PolyForge](docs/imagenes/aed-casos-uso.png)](docs/imagenes/aed-casos-uso.png)
-
-El visitante puede registrarse, iniciar sesión y consultar Ayuda. El usuario autenticado puede gestionar sus publicaciones y su perfil, guardar contenido, marcar Me gusta y cerrar sesión. La búsqueda por texto y las opciones marcadas como web corresponden al frontend Angular. El siguiente cuadro describe la intervención del backend en esas acciones y el CRUD de soporte disponible por API.
-
-| Acción del usuario | Intervención del backend |
-| --- | --- |
-| Registrarse e iniciar sesión | Valida los datos, crea el hash BCrypt y establece la sesión al autenticar |
-| Consultar y cambiar su correo | Recupera la cuenta de la sesión y verifica la contraseña actual antes del cambio |
-| Publicar y consultar proyectos | Guarda título y descripción y devuelve las publicaciones ordenadas de más reciente a más antigua |
-| Editar o borrar una publicación | Comprueba que pertenezca al usuario de la sesión y aplica la operación |
-| Dar Me gusta o guardar contenido | Actualiza la relación entre usuario y publicación y devuelve las marcas actualizadas |
-| Gestionar consultas desde Ayuda | Permite crear, consultar, editar y borrar las consultas de la cuenta autenticada |
-| Guardar preferencias y progreso | Persiste la categoría preferida y las lecciones completadas de la cuenta |
-| Cerrar sesión | Invalida la sesión del servidor |
-| Eliminar su cuenta | Retira los datos asociados, elimina la cuenta y cierra la sesión |
-
-La búsqueda por texto y el filtro Todas/Guardadas se realizan en Angular sobre el listado recibido. El backend conserva las publicaciones y las marcas que utiliza ese filtro.
-
-Para las acciones de cuenta, publicaciones, progreso y soporte, la precondición es disponer de una sesión válida. El usuario solicita la operación en la web, la API valida los datos y la propiedad del recurso, y el resultado se refleja en la interfaz. Una modificación rechazada no debe presentarse como completada. Los errores de validación devuelven `400`, la ausencia de sesión devuelve `401` y el acceso a una publicación o consulta ajena para modificarla devuelve `404`. Registro, inicio de sesión, consulta del catálogo y Ayuda no requieren una sesión previa.
-
-El diagrama incluye también consultar cursos y lecciones, marcar o desmarcar lecciones, guardar la categoría preferida y gestionar consultas de soporte. Los dos actores pueden consultar cursos y Ayuda; las operaciones sobre datos personales requieren autenticación. No se representa un administrador ni un proceso actual de verificación por correo, porque la aplicación no implementa esos flujos.
-
-### Organización del backend
-
-| Archivo | Responsabilidad |
-| --- | --- |
-| [PolyForge.java](backend/src/main/java/es/polyforge/PolyForge.java) | Arranque de Spring Boot |
-| [Api.java](backend/src/main/java/es/polyforge/Api.java) | Endpoints, validaciones, sesión y operaciones de cada usuario |
-| [Security.java](backend/src/main/java/es/polyforge/Security.java) | CORS, CSRF y codificación de contraseñas |
-| [Repositories.java](backend/src/main/java/es/polyforge/Repositories.java) | Repositorios JPA y consultas |
-| [Usuario.java](backend/src/main/java/es/polyforge/Usuario.java) | Cuenta del usuario |
-| [PostComunidad.java](backend/src/main/java/es/polyforge/PostComunidad.java) | Publicación, autor, likes y guardados |
-| [Soporte.java](backend/src/main/java/es/polyforge/Soporte.java) | Consulta de soporte de un usuario |
-| [CodigoVerificacion.java](backend/src/main/java/es/polyforge/CodigoVerificacion.java) | Modelo conservado del acceso anterior por código |
-
-### API
+## API y seguridad
 
 Todas las rutas de la tabla parten de `/api`. Las rutas de perfil, publicaciones y soporte comprueban el usuario de la sesión.
 
@@ -323,7 +442,7 @@ Todas las rutas de la tabla parten de `/api`. Las rutas de perfil, publicaciones
 | PUT | `/soporte/{id}` | Editar una consulta propia |
 | DELETE | `/soporte/{id}` | Eliminar una consulta propia |
 
-#### Sesión, seguridad y validaciones
+### Sesión, seguridad y validaciones
 
 Tras autenticar, se cambia el identificador de sesión y se emite un token aleatorio de 256 bits en la cookie `POLYFORGE_TOKEN`. La cookie usa `HttpOnly`, `SameSite=Lax` y `Secure` en HTTPS. El navegador la envía mediante `credentials: 'include'` y la API valida el token contra la sesión del servidor en cada petición protegida.
 
@@ -348,154 +467,7 @@ El correo se valida, se recorta y se convierte a minúsculas. Las contraseñas r
 
 Al borrar una cuenta, se eliminan sus consultas, códigos y publicaciones. También se retiran sus likes y guardados de publicaciones ajenas. Finalmente, se elimina el usuario y se invalida la sesión.
 
-### Comprobaciones de acceso a datos
-
-El registro previo del proyecto indica que se verificaron el arranque con Java 21, Maven y MariaDB, el registro, el acceso y el CRUD de publicaciones, así como likes y guardados. Estas pruebas utilizaron una base temporal con datos de ejemplo, que se retiró al finalizar. No se han repetido durante la revisión de esta documentación. El proyecto todavía carece de una batería de pruebas automatizadas del backend.
-
-En una base temporal de MariaDB con dos cuentas de prueba se verificó:
-
-| Prueba | Resultado |
-| --- | --- |
-| Crear, consultar, editar y borrar una consulta | Las operaciones se reflejan en la base de datos. |
-| Consultar, editar o borrar una consulta ajena | La API devuelve `404`. Cada cuenta solo ve su propio listado. |
-| Enviar un asunto vacío o consultar sin sesión | La API devuelve `400` o `401`, respectivamente. |
-| Cerrar sesión y volver a entrar tras guardar una preferencia y completar una lección | La categoría y el progreso se recuperan desde la base de datos. |
-| Eliminar una cuenta con consultas y progreso | Se borran sus datos asociados y se conservan los de la otra cuenta. |
-
-### Manuales de instalación y usuario
-
-Los dos manuales PDF se entregan por separado en el campus. Las instrucciones y capturas siguientes permiten instalar y utilizar el proyecto desde el repositorio.
-
-#### Comprobar la instalación
-
-Después de iniciar MySQL, Spring Boot y Angular, abre `http://localhost:4200`. Crea una cuenta desde **Acceder → Regístrate**, inicia sesión y publica en Comunidad. Recarga el listado para comprobar la persistencia. Las capturas de los manuales se obtuvieron con datos de ejemplo en una base temporal de MariaDB.
-
-![Inicio tras ejecutar la aplicación](docs/imagenes/instalacion-inicio.png)
-
-Si utilizas MariaDB de XAMPP, puedes seleccionar su controlador mediante esta variable de entorno en PowerShell antes de ejecutar el backend.
-
-```powershell
-$env:DB_URL='jdbc:mariadb://localhost:3306/polyforge?createDatabaseIfNotExist=true'
-```
-
-Si falla la base de datos, revisa MySQL y las variables de conexión. Si la web abre pero la API falla, revisa que el backend siga en el puerto 8080 y que el navegador use `localhost:4200`, el origen permitido por defecto. Para terminar, pulsa `Ctrl+C` en las terminales de Angular y Spring Boot y detén MySQL desde XAMPP.
-
-#### Registro y acceso
-
-El registro pide correo, contraseña de al menos ocho caracteres y confirmación. Pulsa **Registrarme** y, después de la confirmación, inicia sesión. Los errores de credenciales o de correo duplicado se muestran junto al formulario. Si pasan 5 minutos sin peticiones autenticadas, la web avisa automáticamente de que debes volver a iniciar sesión.
-
-<img src="docs/imagenes/usuario-registro.png" alt="Formulario de registro con correo, contraseña y confirmación" width="340" />
-<img src="docs/imagenes/usuario-acceso.png" alt="Formulario de acceso por correo y contraseña" width="340" />
-
-#### Publicaciones
-
-En Comunidad, pulsa **Nueva publicación**. El título admite hasta 120 caracteres y la descripción hasta 4.000. Ambos campos son obligatorios. **Publicar** guarda el contenido y **Cancelar** cierra el editor.
-
-![Editor de publicaciones con límites de longitud](docs/imagenes/usuario-editor.png)
-
-El lápiz abre la edición de una publicación propia. **Guardar cambios** aplica la modificación. La papelera abre una confirmación antes de borrar y **Cancelar** conserva el contenido. El corazón activa o quita un Me gusta y el marcador guarda o desguarda la publicación. **Actualizar** vuelve a pedir el listado.
-
-#### Búsqueda, filtros y recuperación
-
-Escribe parte del título o de la descripción en **Buscar publicaciones**, hasta 120 caracteres. El filtro **Guardadas** muestra tus publicaciones guardadas y **Todas** vuelve al conjunto completo. El contador indica el filtro, el texto y el número de coincidencias. La **×** limpia el texto conservando el filtro. Cambiar el filtro conserva la búsqueda.
-
-![Búsqueda por texto combinada con Guardadas](docs/imagenes/usuario-busqueda.png)
-
-Si no hay coincidencias, cambia el texto o limpia el campo. Si falla la carga inicial, revisa la conexión y pulsa **Reintentar**. Si la sesión caduca, vuelve a Acceder.
-
-#### Perfil, navegación y ayuda
-
-En **Ayuda → Mis consultas de soporte**, escribe un asunto y un mensaje y pulsa **Crear consulta**. Puedes volver a verla en **Consultas guardadas**, usar **Editar** para modificarla o pulsar **Eliminar** y confirmar el borrado.
-
-En **Mi perfil**, puedes ver tus publicaciones, cambiar el correo con la contraseña actual, guardar la categoría preferida y cerrar sesión. **Eliminar cuenta** pide confirmación y elimina la cuenta y sus datos asociados. La cabecera enlaza las pantallas y el menú móvil muestra las mismas opciones.
-
-El botón del sol o la luna cambia el tema y guarda la preferencia en el navegador. Puedes usar `Tab`, `Enter` y **Saltar al contenido** para navegar con teclado. Ayuda explica estas funciones y los pasos para recuperar una operación fallida. Cursos ofrece nueve lecciones con prácticas. Marcar una lección actualiza el progreso de Inicio y lo guarda en la cuenta. Las operaciones de Comunidad y el guardado de progreso requieren conexión.
-
-## DAD — Entrega final
-
-### Cursos, progreso y personalización
-
-En Cursos, cada tarjeta abre tres lecciones con una práctica. El usuario puede marcar una lección como completada o pendiente. El radial de Inicio representa la proporción de lecciones completadas y las estadísticas indican el catálogo, las lecciones finalizadas y los cursos completados.
-
-![Curso con lecciones y progreso personal](docs/imagenes/final-curso.png)
-
-En Mi perfil, elige la categoría preferida y pulsa Guardar preferencia. Se conserva en la base de datos y se utiliza como filtro inicial de Cursos. Cada cuenta recupera sus propias preferencias y su avance.
-
-### Ayuda HelpNDoc
-
-La ruta Ayuda integra una exportación real de HelpNDoc Personal con seis páginas, índice de palabras, búsqueda e imágenes. El manual también puede abrirse en página completa. El proyecto editable está en [PolyForge.hnd](docs/ayuda/PolyForge.hnd).
-
-![Ayuda de HelpNDoc integrada en PolyForge](docs/imagenes/final-ayuda.png)
-
-Para regenerar la salida HTML, abre el proyecto en HelpNDoc o ejecuta el siguiente comando desde la raíz en PowerShell. El parámetro HelpNDoc permite indicar otra ruta de instalación.
-
-```powershell
-./scripts/generar-ayuda.ps1
-```
-
-El script prepara la plantilla morada y la traducción, y genera public/ayuda-web. La edición Personal conserva el aviso de licencia de HelpNDoc. Las pantallas y recursos visitados se guardan bajo demanda para su consulta offline.
-
-### Compilación y vista previa PWA
-
-Ejecuta npm run build. Para probar HTTPS, necesitas el certificado local y su clave en tmp/https/localhost.pem y tmp/https/localhost-key.pem, o indicar sus rutas mediante POLYFORGE_TLS_CERT y POLYFORGE_TLS_KEY. El navegador debe confiar en el certificado utilizado.
-
-Arranca el backend con el origen de la vista previa permitido. En PowerShell, desde la carpeta backend, configura ANGULAR_ORIGIN antes de ejecutarlo.
-
-```powershell
-$env:ANGULAR_ORIGIN='https://localhost:8443'
-mvn spring-boot:run
-```
-
-Desde otra terminal en la raíz, ejecuta npm run preview:pwa. La dirección http://localhost:8081 redirige mediante 308 a https://localhost:8443. La vista previa comprime los recursos de texto con gzip o Brotli según lo que solicite el navegador.
-
-### Validación de la entrega
-
-Se comprobó el registro, el acceso, el rechazo de correos duplicados, los permisos de publicaciones, el progreso concurrente y la separación entre dos cuentas. También se verificaron los tamaños móvil y tablet, el menú y la recarga sin conexión de Inicio con imágenes, un curso visitado y la ayuda visitada.
-
-| Pantalla | Rendimiento | Accesibilidad | Buenas prácticas | SEO |
-| --- | --- | --- | --- | --- |
-| /inicio | 96 | 100 | 96 | 100 |
-| /cursos | 96 | 100 | 96 | 100 |
-| /ayuda | 86 | 100 | 96 | 100 |
-
-Lighthouse se ejecutó sobre producción con Edge, perfil temporal, simulación móvil y el certificado local aceptado para la prueba. El [registro de validación](docs/validacion-final.json) conserva las puntuaciones y las comprobaciones. Los informes HTML y JSON se entregan aparte. El [resumen de la entrega](resumen.md) relaciona los requisitos con las evidencias.
-
-## SOJ — Auditoría de impacto digital
-
-- [Registro de tamaños y muestra JSON de la medición](docs/soj-mediciones.json).
-
-La medición de SOJ1-A05 del 23 de noviembre analiza Comunidad antes de incorporar el aprendizaje y la compresión HTTP. Se organiza mediante los cuatro bloques del enunciado. La primera carga medida contiene tres publicaciones, suma 344.342 bytes de contenido y utiliza producción sin caché, sin compresión HTTP y con el service worker bloqueado. La simulación de 10.000 cargas diarias equivale a 3,4434 GB/día y 103,3026 GB en 30 días. El informe identifica el crecimiento del listado completo y de las colecciones lazy como puntos calientes. La estimación de consultas se deduce del código y queda diferenciada de los tamaños medidos.
-
-## Comandos
-
-Ejecutados desde la raíz del proyecto:
-
-| Comando | Descripción |
-| --- | --- |
-| `npm start` | Inicia Angular en modo desarrollo |
-| `npm run build` | Genera la compilación de producción en `dist/polyforge/` |
-| `npm run watch` | Compila en modo desarrollo y vuelve a compilar al guardar cambios |
-
-## Estructura
-
-```text
-src/
-├── app/
-│   ├── components/     Tarjetas de curso e iconos
-│   ├── pages/          Inicio, acceso, comunidad, perfil, ayuda y 404
-│   ├── api.ts          Peticiones a la API y estado de sesión
-│   ├── app.routes.ts   Rutas de navegación
-│   └── app.*           Componente principal, navegación y estilos
-└── styles.scss         Estilos compartidos y temas
-backend/
-├── pom.xml             Dependencias y configuración Maven
-└── src/main/           API, entidades, repositorios y configuración
-public/
-├── fonts/              Archivo original de Inter y licencia; sin carga en la web
-└── images/             Logotipo, portadas e imágenes de cursos
-```
-
-## Aplicación Android (PGL)
+## Aplicación Android
 
 1. Arranca MySQL en XAMPP y ejecuta el backend Java en el puerto `8080`.
 2. En Android Studio, abre la carpeta `android/` como proyecto, sincroniza Gradle y ejecuta el módulo `app` en un emulador.
@@ -510,6 +482,47 @@ public/
 Las actividades gestionan la interfaz y delegan las llamadas a la API en la capa de datos. La app conserva las cookies de sesión y de autenticación y envía el token CSRF en las peticiones de escritura. El emulador usa `http://10.0.2.2:8080/api` para acceder al servidor del PC.
 
 En un móvil físico de la misma red, configura `polyforgeApiUrl=http://IP_DEL_PC:8080/api` en las propiedades de Gradle y recompila. El acceso HTTP está habilitado en la compilación de depuración para las pruebas locales.
+
+## Pruebas y validación
+
+### Acceso a datos
+
+El registro previo del proyecto indica que se verificaron el arranque con Java 21, Maven y MariaDB, el registro, el acceso y el CRUD de publicaciones, así como likes y guardados. Estas pruebas utilizaron una base temporal con datos de ejemplo, que se retiró al finalizar. No se han repetido durante la revisión de esta documentación. El proyecto todavía carece de una batería de pruebas automatizadas del backend.
+
+En una base temporal de MariaDB con dos cuentas de prueba se verificó:
+
+| Prueba | Resultado |
+| --- | --- |
+| Crear, consultar, editar y borrar una consulta | Las operaciones se reflejan en la base de datos. |
+| Consultar, editar o borrar una consulta ajena | La API devuelve `404`. Cada cuenta solo ve su propio listado. |
+| Enviar un asunto vacío o consultar sin sesión | La API devuelve `400` o `401`, respectivamente. |
+| Cerrar sesión y volver a entrar tras guardar una preferencia y completar una lección | La categoría y el progreso se recuperan desde la base de datos. |
+| Eliminar una cuenta con consultas y progreso | Se borran sus datos asociados y se conservan los de la otra cuenta. |
+
+### Interfaz, accesibilidad y funcionamiento sin conexión
+
+Se comprobó el registro, el acceso, el rechazo de correos duplicados, los permisos de publicaciones, el progreso concurrente y la separación entre dos cuentas. También se verificaron los tamaños móvil y tablet, el menú y la recarga sin conexión de Inicio con imágenes, un curso visitado y la ayuda visitada.
+
+| Pantalla | Rendimiento | Accesibilidad | Buenas prácticas | SEO |
+| --- | --- | --- | --- | --- |
+| /inicio | 96 | 100 | 96 | 100 |
+| /cursos | 96 | 100 | 96 | 100 |
+| /ayuda | 86 | 100 | 96 | 100 |
+
+Lighthouse se ejecutó sobre producción con Edge, perfil temporal, simulación móvil y el certificado local aceptado para la prueba. El [registro de validación](docs/validacion-final.json) conserva las puntuaciones y las comprobaciones. Los informes HTML y JSON se entregan aparte. El [resumen del proyecto](resumen.md) relaciona los requisitos con las evidencias.
+
+## Rendimiento e impacto digital
+
+- [Registro de tamaños y muestra JSON de la medición](docs/soj-mediciones.json).
+
+La medición del 23 de noviembre analiza Comunidad antes de incorporar el aprendizaje y la compresión HTTP. La primera carga medida contiene tres publicaciones, suma 344.342 bytes de contenido y utiliza producción sin caché, sin compresión HTTP y con el service worker bloqueado. La simulación de 10.000 cargas diarias equivale a 3,4434 GB/día y 103,3026 GB en 30 días. El informe identifica el crecimiento del listado completo y de las colecciones lazy como puntos calientes. La estimación de consultas se deduce del código y queda diferenciada de los tamaños medidos.
+
+## Repositorio y seguimiento
+
+- [Repositorio de PolyForge](https://github.com/henryr20/UX-Project).
+- [Tablero de tareas del proyecto](https://app.notion.com/p/4077ad838e1e80fea025f905af47f8f5?v=4077ad838e1e805dbe1a000cc0f5d6bc).
+
+El historial de Git permite revisar los cambios del código y el tablero recoge el seguimiento de las tareas del proyecto.
 
 ## Autor
 
