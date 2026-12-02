@@ -1,12 +1,12 @@
 import { Routes } from '@angular/router';
-import { Home } from './pages/home';
+import { publicacionesIniciales } from './publicaciones';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'inicio' },
   {
     path: 'inicio',
     title: 'Inicio · PolyForge',
-    component: Home,
+    loadComponent: () => import('./pages/home').then(m => m.Home),
   },
   { path: 'cursos', title: 'Cursos · PolyForge', loadComponent: () => import('./pages/cursos').then(m => m.Cursos) },
   { path: 'cursos/:id', title: 'Lección · PolyForge', loadComponent: () => import('./pages/cursos').then(m => m.Cursos) },
@@ -24,6 +24,7 @@ export const routes: Routes = [
   {
     path: 'comunidad',
     title: 'Comunidad · PolyForge',
+    resolve: { publicaciones: publicacionesIniciales },
     loadComponent: () => import('./pages/comunidad').then((m) => m.Comunidad),
   },
   {

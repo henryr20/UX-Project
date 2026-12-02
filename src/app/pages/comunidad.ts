@@ -1,23 +1,13 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
-import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Icon } from '../components/icon';
 import { api, ApiError, sesionActiva } from '../api';
 import { Aprendizaje } from '../aprendizaje';
-
-interface Post {
-  id: number;
-  titulo: string;
-  descripcion: string;
-  likes: number;
-  gustado: boolean;
-  guardado: boolean;
-  propio: boolean;
-}
+import type { Post, ResultadoPublicaciones } from '../publicaciones';
 
 @Component({
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="wrap" [class.wrap-wide]="!perfil">
@@ -33,10 +23,10 @@ interface Post {
               <button type="button" class="mensaje-error" [disabled]="ocupado()"
                 (click)="pedirConfirmacion(confirmacion, null)">Eliminar cuenta</button>
             </div>
-            <form class="panel preferencias" (ngSubmit)="guardarPreferencia()">
+            <form class="panel preferencias" (submit)="$event.preventDefault(); guardarPreferencia()">
               <h2>Preferencias de aprendizaje</h2>
               <label for="categoria-preferida">Categoría preferida</label>
-              <select id="categoria-preferida" name="categoria" [(ngModel)]="categoriaPreferida">
+              <select id="categoria-preferida" name="categoria" #categoria [value]="categoriaPreferida" (change)="categoriaPreferida = categoria.value">
                 <option>Todas</option><option>Modelado</option><option>Texturizado</option><option>Render</option>
               </select>
               <p class="hint">Se guarda en tu cuenta y se aplica al abrir Cursos.</p>
@@ -44,16 +34,16 @@ interface Post {
               @if (aprendizaje.error()) { <p role="alert">{{ aprendizaje.error() }}</p> }
             </form>
             @if (editandoPerfil()) {
-              <form class="panel editor-perfil" (ngSubmit)="guardarPerfil()" #perfilForm="ngForm">
+              <form class="panel editor-perfil" (submit)="$event.preventDefault(); guardarPerfil()">
                 <label for="correo-nuevo">Nuevo correo electrónico</label>
                 <input id="correo-nuevo" name="correoNuevo" type="email" autocomplete="email"
-                  [(ngModel)]="correoNuevo" required email maxlength="254" />
+                  #nuevoCorreo [value]="correoNuevo" (input)="correoNuevo = nuevoCorreo.value" required maxlength="254" />
                 <label for="clave-actual">Contraseña actual</label>
                 <input id="clave-actual" name="claveActual" type="password" autocomplete="current-password"
-                  [(ngModel)]="claveActual" required maxlength="72" />
+                  #clave [value]="claveActual" (input)="claveActual = clave.value" required maxlength="72" />
                 <div class="acciones">
                   <button type="button" [disabled]="ocupado()" (click)="cancelarPerfil()">Cancelar</button>
-                  <button class="primary" type="submit" [disabled]="perfilForm.invalid || ocupado()">Guardar cambios</button>
+                  <button class="primary" type="submit" [disabled]="!nuevoCorreo.validity.valid || !clave.validity.valid || ocupado()">Guardar cambios</button>
                 </div>
               </form>
             }
@@ -85,7 +75,7 @@ interface Post {
           <div class="campo-busqueda">
             <input #buscador id="buscar-publicaciones" type="search" maxlength="120"
               aria-describedby="ayuda-busqueda" placeholder="Buscar proyectos, ideas…"
-              [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+              [value]="busqueda()" (input)="busqueda.set(buscador.value)" />
             @if (busqueda()) {
               <button class="limpiar-busqueda" type="button" aria-label="Limpiar búsqueda"
                 (click)="busqueda.set(''); buscador.focus()">×</button>
@@ -154,19 +144,19 @@ interface Post {
           <h2 id="editor-titulo">{{ postEditado() ? 'Editar publicación' : 'Nueva publicación' }}</h2>
           <button type="button" aria-label="Cerrar" [disabled]="ocupado()" (click)="editor.close()">×</button>
         </div>
-        <form (ngSubmit)="publicar(editor, form)" #form="ngForm">
+        <form (submit)="$event.preventDefault(); publicar(editor, form)" #form>
           <label for="titulo">Título</label>
-          <input id="titulo" name="titulo" [(ngModel)]="titulo" required maxlength="120" aria-describedby="titulo-ayuda" autofocus />
+          <input id="titulo" name="titulo" #campoTitulo [value]="titulo" (input)="titulo = campoTitulo.value" required maxlength="120" aria-describedby="titulo-ayuda" autofocus />
           <small id="titulo-ayuda" class="hint">{{ titulo.length }} de 120 caracteres</small>
           <label for="descripcion">Descripción</label>
-          <textarea id="descripcion" name="descripcion" [(ngModel)]="descripcion"
+          <textarea id="descripcion" name="descripcion" #campoDescripcion [value]="descripcion" (input)="descripcion = campoDescripcion.value"
             required maxlength="4000" rows="4" aria-describedby="descripcion-ayuda"></textarea>
           <small id="descripcion-ayuda" class="hint">{{ descripcion.length }} de 4000 caracteres</small>
           @if (ocupado() && editor.open) { <p role="status">Guardando publicación…</p> }
           @if (mensaje()) { <p class="mensaje-error" role="alert">{{ mensaje() }}</p> }
           <div class="acciones acciones-editor">
             <button type="button" [disabled]="ocupado()" (click)="editor.close()">Cancelar</button>
-            <button class="primary" type="submit" [disabled]="form.invalid || ocupado()">
+            <button class="primary" type="submit" [disabled]="!campoTitulo.validity.valid || !campoDescripcion.validity.valid || ocupado()">
               {{ ocupado() ? 'Guardando…' : postEditado() ? 'Guardar cambios' : 'Publicar' }}
             </button>
           </div>
@@ -261,7 +251,8 @@ export class Comunidad implements OnInit {
   private readonly router = inject(Router);
   readonly aprendizaje = inject(Aprendizaje);
   categoriaPreferida = 'Todas';
-  readonly perfil = inject(ActivatedRoute).snapshot.data['perfil'] === true;
+  private readonly route = inject(ActivatedRoute);
+  readonly perfil = this.route.snapshot.data['perfil'] === true;
   readonly correo = signal('');
   readonly editandoPerfil = signal(false);
   correoNuevo = '';
@@ -301,10 +292,10 @@ export class Comunidad implements OnInit {
   }
 
   ngOnInit() {
-    void this.cargarListado();
+    void this.cargarListado(this.route.snapshot.data['publicaciones']?.resultado);
   }
 
-  async cargarListado() {
+  async cargarListado(inicial?: Promise<ResultadoPublicaciones>) {
     this.cargando.set(true);
     this.mensaje.set('');
     try {
@@ -314,7 +305,13 @@ export class Comunidad implements OnInit {
         await this.aprendizaje.cargar();
         this.categoriaPreferida = this.aprendizaje.categoria();
       }
-      await this.cargarPublicaciones();
+      if (inicial) {
+        const resultado = await inicial;
+        if ('error' in resultado) throw resultado.error;
+        this.posts.set(resultado.posts);
+      } else {
+        await this.cargarPublicaciones();
+      }
       this.listaDisponible.set(true);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -350,7 +347,7 @@ export class Comunidad implements OnInit {
     if (this.ocupado()) event.preventDefault();
   }
 
-  async publicar(editor: HTMLDialogElement, form: NgForm) {
+  async publicar(editor: HTMLDialogElement, form: HTMLFormElement) {
     const titulo = this.titulo.trim();
     const descripcion = this.descripcion.trim();
     if (!titulo || !descripcion) {
@@ -363,14 +360,18 @@ export class Comunidad implements OnInit {
       if (editado) {
         const post = await api<Post>(`/posts/${editado.id}`, 'PUT', { titulo, descripcion });
         this.posts.update(posts => posts.map(item => item.id === post.id ? post : item));
-        form.resetForm({ titulo: '', descripcion: '' });
+        this.titulo = '';
+        this.descripcion = '';
+        form.reset();
         editor.close();
         this.exito.set('Publicación actualizada.');
         return;
       }
       const post = await api<Post>('/posts', 'POST', { titulo, descripcion });
       this.posts.update(posts => [post, ...posts]);
-      form.resetForm({ titulo: '', descripcion: '' });
+      this.titulo = '';
+      this.descripcion = '';
+      form.reset();
       this.busqueda.set('');
       this.soloGuardados.set(false);
       editor.close();

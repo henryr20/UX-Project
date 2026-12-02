@@ -62,7 +62,7 @@
               "serviceWorker": "ngsw-config.json",
               "optimization": {
                 "styles": {
-                  "inlineCritical": false
+                  "inlineCritical": true
                 }
               },
               "budgets": [

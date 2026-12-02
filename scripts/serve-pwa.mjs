@@ -1,15 +1,15 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer as httpServer, request } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
-import { extname, resolve, sep } from 'node:path';
+import { basename, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, gzipSync, constants } from 'node:zlib';
 
 const root = fileURLToPath(new URL('../dist/polyforge/browser/', import.meta.url));
 const index = resolve(root, 'index.html');
 const host = 'localhost';
-const httpPort = 8081;
-const httpsPort = 8443;
+const httpPort = Number(process.env.POLYFORGE_HTTP_PORT ?? 8081);
+const httpsPort = Number(process.env.POLYFORGE_HTTPS_PORT ?? 8443);
 const origin = `https://${host}:${httpsPort}`;
 const key = process.env.POLYFORGE_TLS_KEY ?? 'tmp/https/localhost-key.pem';
 const cert = process.env.POLYFORGE_TLS_CERT ?? 'tmp/https/localhost.pem';
@@ -92,11 +92,16 @@ const secure = httpsServer({ key: readFileSync(key), cert: readFileSync(cert) },
       ? brotliCompressSync(source, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
       : gzipSync(source);
   }
+  const hashed = /^(?:main|chunk|styles)-[A-Z0-9]{8}\.(?:js|css)$/.test(basename(file));
+  const image = file.startsWith(resolve(root, 'images') + sep);
+  const cacheControl = hashed
+    ? 'public, max-age=31536000, immutable'
+    : image ? 'public, max-age=604800' : 'no-cache';
   res.writeHead(200, {
     ...(encoding ? { 'Content-Encoding': encoding } : {}),
     Vary: 'Accept-Encoding',
     'Content-Type': types[extname(file)] ?? 'application/octet-stream',
-    'Cache-Control': 'no-cache',
+    'Cache-Control': cacheControl,
     'Content-Length': body ? body.length : statSync(file).size,
   });
   if (req.method === 'HEAD') res.end();

@@ -3,6 +3,7 @@ import { temaClaro } from '../theme';
 import { CourseCard } from '../components/course-card';
 import { Router } from '@angular/router';
 import { Aprendizaje } from '../aprendizaje';
+import { cursosConProgreso } from '../catalogo-cursos';
 import { sesionActiva } from '../api';
 @Component({
   standalone: true,
@@ -61,7 +62,7 @@ import { sesionActiva } from '../api';
     </div>
     <h2 class="section-title">Continuar aprendiendo</h2>
     <div class="course-grid">
-      @for (course of estado.cursos(); track course.name) {
+      @for (course of cursos(); track course.name) {
         <pf-course-card
           [course]="course"
           (select)="abrirCurso(course.id)"
@@ -75,8 +76,9 @@ export class Home {
   readonly temaClaro = temaClaro;
   readonly sesion = sesionActiva;
   readonly estado = inject(Aprendizaje);
+  readonly cursos = cursosConProgreso(this.estado);
   private readonly router = inject(Router);
-  readonly terminados = computed(() => this.estado.cursos().filter(c => c.progress === 100).length);
+  readonly terminados = computed(() => this.cursos().filter(c => c.progress === 100).length);
   readonly radial = computed(() => `conic-gradient(var(--orange) ${this.estado.progreso()}%, var(--line) 0)`);
 
   constructor() {

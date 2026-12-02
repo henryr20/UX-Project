@@ -8,6 +8,13 @@ Proyecto de una web de aprendizaje de modelado 3D, texturizado e iluminación, c
 
 El catálogo contiene tres cursos introductorios con nueve lecciones y prácticas. El progreso se calcula a partir de las lecciones completadas y se guarda en la cuenta.
 
+## Repositorio y seguimiento
+
+- [Repositorio de PolyForge](https://github.com/henryr20/UX-Project).
+- [Tablero de tareas del proyecto](https://app.notion.com/p/4077ad838e1e80fea025f905af47f8f5?v=4077ad838e1e805dbe1a000cc0f5d6bc).
+
+El historial de Git y el tablero permiten revisar los cambios y las tareas. Para la entrega, debe comprobarse que la profesora tiene acceso a ambos.
+
 ## Funcionalidades
 
 - Registro e inicio de sesión con correo y contraseña.
@@ -36,6 +43,15 @@ El catálogo contiene tres cursos introductorios con nueve lecciones y práctica
 - npm; `package.json` declara `npm@11.19.0`.
 - JDK 21 y Maven, instalado o integrado en IntelliJ IDEA.
 - MySQL o MariaDB en ejecución. Puedes usar el servicio MySQL de XAMPP.
+
+### Obtener el proyecto
+
+Clona el repositorio y entra en su carpeta, o descarga y descomprime el ZIP desde GitHub.
+
+```bash
+git clone https://github.com/henryr20/UX-Project.git
+cd UX-Project
+```
 
 ### 1. Backend
 
@@ -82,7 +98,7 @@ Abre [http://localhost:4200](http://localhost:4200). El frontend llama a la API 
 
 | Ruta | Contenido |
 | --- | --- |
-| `/inicio` | Cursos y progreso de muestra |
+| `/inicio` | Cursos y progreso de la cuenta autenticada |
 | `/login` | Inicio de sesión |
 | `/registro` | Creación de cuenta |
 | `/cursos` | Catálogo filtrado por la categoría preferida |
@@ -99,7 +115,9 @@ La página de Ayuda explica el acceso, las publicaciones, los filtros y la gesti
 
 ## AED — Modelo de datos y acceso a datos
 
-PolyForge utiliza cuatro entidades JPA y dos tablas intermedias para gestionar las cuentas, las publicaciones, el soporte y las marcas de cada usuario. Esta sección reúne el diseño, sus transformaciones y la implementación del ORM. Los manuales con capturas se encuentran al final de la sección.
+PolyForge utiliza cuatro entidades JPA, dos tablas intermedias para likes y guardados y una tabla de colección para las lecciones completadas. Esta sección reúne el diseño, sus transformaciones y la implementación del ORM. Las instrucciones y capturas de instalación y uso se encuentran al final de la sección; además, los dos manuales se entregan como PDF separados.
+
+Los cuatro diagramas se mantienen en el [archivo editable de draw.io](docs/diagramas/PolyForge_ER.drawio), con una página para E/R, UML, relacional y casos de uso. Las imágenes siguientes corresponden a las entidades y funciones actuales del código.
 
 ### Modelo entidad–relación
 
@@ -107,7 +125,9 @@ PolyForge utiliza cuatro entidades JPA y dos tablas intermedias para gestionar l
 
 El diseño parte de Usuario, Publicación, Soporte y Código de verificación. Un usuario puede publicar varios contenidos y enviar varias consultas. Cada publicación y consulta pertenece a un único usuario. Los códigos se asocian también a una cuenta. Dar Me gusta y guardar son relaciones muchos a muchos entre usuarios y publicaciones.
 
-La captura recoge una fase anterior del diseño. Incluye `nombre`, `rol` y `fecha_registro` en Usuario, y `estado` en Soporte. Las entidades Java actuales utilizan los campos definidos en las tablas de este apartado. La relación con códigos admite que una cuenta tenga cero códigos guardados, dado que el acceso actual funciona con contraseña.
+El diagrama utiliza rectángulos para las entidades, elipses para los atributos y rombos para las relaciones. Los identificadores están subrayados y las lecciones completadas se representan como un atributo multivaluado. La entidad de códigos se conserva en el backend, aunque el acceso actual funciona con contraseña y una cuenta puede no tener códigos almacenados.
+
+En el modelo actualizado, un usuario puede tener de cero a muchas publicaciones, consultas y códigos; cada uno de esos registros pertenece a exactamente un usuario. Las relaciones de likes y guardados admiten de cero a muchos registros en ambos sentidos. Las lecciones completadas son una colección de identificadores del usuario, no una entidad Curso persistida.
 
 ### Transformación a UML
 
@@ -115,7 +135,7 @@ La captura recoge una fase anterior del diseño. Incluye `nombre`, `rol` y `fech
 
 Las entidades del modelo E/R se transforman en las clases `Usuario`, `PostComunidad`, `Soporte` y `CodigoVerificacion`. Los atributos pasan a propiedades Java y las relaciones se representan mediante referencias a `Usuario` o colecciones `Set<Usuario>`. En cada publicación, `autor` identifica al usuario y `likes` y `guardados` contienen los usuarios asociados.
 
-En la implementación, las fechas de soporte y de caducidad se representan con `Instant`. La captura UML utiliza `LocalDateTime` y conserva `estado` y `fecha_envio` para Soporte. El código actual utiliza `creado` y los campos indicados en el diccionario de datos. `CodigoVerificacion` conserva además `intentos` y `usado`.
+El UML utiliza los nombres y tipos Java actuales: `creado` y `expira` son `Instant`; `intentos` es `int`, y `verificado` y `usado` son `boolean`. Las referencias a usuarios se representan mediante el tipo `Usuario`, no como identificadores sueltos. El símbolo `~` indica visibilidad de paquete y `+` indica visibilidad pública. Las asociaciones no añaden colecciones inversas que no existan en `Usuario`.
 
 ### Transformación al modelo relacional
 
@@ -123,7 +143,7 @@ En la implementación, las fechas de soporte y de caducidad se representan con `
 
 Cada entidad se transforma en una tabla con clave primaria autogenerada. Las relaciones uno a muchos añaden la clave foránea al lado de las publicaciones, consultas o códigos. Las relaciones muchos a muchos generan `post_like` y `post_guardado`, cada una con las claves de publicación y usuario.
 
-La captura contiene dos bloques llamados `SOPORTE` y algunos nombres de atributos del diseño anterior. Hibernate utiliza una única tabla `soporte`. El esquema correspondiente a las entidades actuales es el siguiente. `PK` identifica la clave primaria, `FK` una clave foránea y `UQ` una restricción de unicidad.
+El modelo relacional contiene una única tabla `soporte`. Incluye las cuatro tablas de entidad y las tres tablas que almacenan asociaciones o valores de colección. Cada flecha une directamente la fila de una clave foránea con la fila de la clave primaria referenciada: las azules apuntan a `usuario.id` y las verdes a `post_comunidad.id`. `PK` identifica la clave primaria, `FK` una clave foránea y `UQ` una restricción de unicidad.
 
 ```text
 usuario
@@ -151,7 +171,7 @@ usuario_leccion
   leccion PK
 ```
 
-Las capturas corresponden al diseño previo a la entrega final. El aprendizaje añade categoria_preferida a usuario y la colección usuario_leccion. Los cursos y sus textos se definen en Angular; el backend valida los nueve identificadores de lección y conserva el avance de cada cuenta.
+El aprendizaje utiliza `categoria_preferida` en `usuario` y la colección `usuario_leccion`. Los cursos y sus textos se definen en Angular; el backend valida los nueve identificadores de lección y conserva el avance de cada cuenta. Por ello, no se representan tablas de cursos o lecciones inexistentes en la persistencia actual.
 
 ### Diccionario de datos y mapeo ORM
 
@@ -228,6 +248,8 @@ Las tablas intermedias almacenan las parejas publicación–usuario. Cada pareja
 
 El progreso utiliza `@ElementCollection` y `@CollectionTable`. Cada par usuario–lección identifica una práctica completada. Las actualizaciones de progreso y preferencias bloquean la fila del usuario para conservar los cambios cuando coinciden dos peticiones.
 
+Los nombres Java `passwordHash` y `categoriaPreferida` se corresponden con las columnas `password_hash` y `categoria_preferida` por la estrategia de nombres de Hibernate. En `usuario_leccion`, `leccion` tiene una longitud máxima de 40 caracteres y no admite nulos. `passwordHash` y `categoriaPreferida` no declaran `nullable=false` en la entidad: el registro actual siempre genera el hash y, si no hay categoría guardada, la API devuelve `Todas`. No debe confundirse esa validación de la aplicación con una restricción `NOT NULL` en el mapeo.
+
 Los repositorios extienden `JpaRepository`, que proporciona operaciones como `save`, `findById` y `delete`. El listado de publicaciones utiliza `findAllByOrderByIdDesc`. Las consultas de soporte se filtran por el usuario de la sesión. Las modificaciones de publicaciones y la limpieza de relaciones al borrar una cuenta utilizan consultas con bloqueo pesimista de escritura.
 
 El controlador utiliza `@Transactional` para agrupar las operaciones de cada petición. Hibernate detecta los cambios de las entidades gestionadas al completar la transacción. Las respuestas utilizan los registros `PostVista` y `ConsultaVista` para enviar los datos que necesita la interfaz.
@@ -252,6 +274,10 @@ El visitante puede registrarse, iniciar sesión y consultar Ayuda. El usuario au
 
 La búsqueda por texto y el filtro Todas/Guardadas se realizan en Angular sobre el listado recibido. El backend conserva las publicaciones y las marcas que utiliza ese filtro.
 
+Para las acciones de cuenta, publicaciones, progreso y soporte, la precondición es disponer de una sesión válida. El usuario solicita la operación en la web, la API valida los datos y la propiedad del recurso, y el resultado se refleja en la interfaz. Una modificación rechazada no debe presentarse como completada. Los errores de validación devuelven `400`, la ausencia de sesión devuelve `401` y el acceso a una publicación o consulta ajena para modificarla devuelve `404`. Registro, inicio de sesión, consulta del catálogo y Ayuda no requieren una sesión previa.
+
+El diagrama incluye también consultar cursos y lecciones, marcar o desmarcar lecciones, guardar la categoría preferida y gestionar consultas de soporte. Los dos actores pueden consultar cursos y Ayuda; las operaciones sobre datos personales requieren autenticación. No se representa un administrador ni un proceso actual de verificación por correo, porque la aplicación no implementa esos flujos.
+
 ### Organización del backend
 
 | Archivo | Responsabilidad |
@@ -274,6 +300,7 @@ Todas las rutas de la tabla parten de `/api`. Las rutas de perfil, publicaciones
 | GET | `/csrf` | Obtener el nombre de cabecera y el token CSRF |
 | POST | `/registro` | Crear cuenta con `email` y `password` |
 | POST | `/sesion` | Iniciar sesión con `email` y `password` |
+| GET | `/sesion` | Consultar `restanteMs` sin renovar el plazo del token |
 | DELETE | `/sesion` | Cerrar la sesión |
 | GET | `/usuarios/me` | Consultar el perfil actual |
 | PUT | `/usuarios/me` | Cambiar el correo con `email` y la contraseña actual en `password` |
@@ -323,7 +350,7 @@ Al borrar una cuenta, se eliminan sus consultas, códigos y publicaciones. Tambi
 
 ### Comprobaciones de acceso a datos
 
-Se verificó el arranque con Java 21, Maven y MariaDB, el registro, el acceso y el CRUD de publicaciones. También se comprobaron likes y guardados. Estas pruebas utilizaron una base temporal con datos de ejemplo, que se retiró al finalizar. El proyecto todavía carece de una batería de pruebas automatizadas del backend.
+El registro previo del proyecto indica que se verificaron el arranque con Java 21, Maven y MariaDB, el registro, el acceso y el CRUD de publicaciones, así como likes y guardados. Estas pruebas utilizaron una base temporal con datos de ejemplo, que se retiró al finalizar. No se han repetido durante la revisión de esta documentación. El proyecto todavía carece de una batería de pruebas automatizadas del backend.
 
 En una base temporal de MariaDB con dos cuentas de prueba se verificó:
 

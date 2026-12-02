@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Aprendizaje } from '../aprendizaje';
+import { cursosConProgreso } from '../catalogo-cursos';
 import { sesionActiva } from '../api';
 
 @Component({
@@ -133,14 +134,14 @@ import { sesionActiva } from '../api';
 })
 export class Cursos {
   readonly estado = inject(Aprendizaje);
+  readonly cursos = cursosConProgreso(this.estado);
   readonly sesion = sesionActiva;
   private readonly parametros = toSignal(inject(ActivatedRoute).paramMap);
   readonly id = computed(() => this.parametros()?.get('id'));
-  readonly curso = computed(() => this.estado.cursos().find((c) => c.id === this.id()));
+  readonly curso = computed(() => this.cursos().find((c) => c.id === this.id()));
   readonly categoria = signal('Todas');
   readonly visibles = computed(() =>
-    this.estado
-      .cursos()
+    this.cursos()
       .filter((c) => this.categoria() === 'Todas' || c.category === this.categoria()),
   );
   readonly mensaje = signal('');
