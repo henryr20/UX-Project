@@ -520,7 +520,7 @@ La medición del 23 de noviembre analiza Comunidad antes de incorporar el aprend
 ## Repositorio y seguimiento
 
 - [Repositorio de PolyForge](https://github.com/henryr20/UX-Project).
-- [Tablero de tareas del proyecto](https://app.notion.com/p/4077ad838e1e80fea025f905af47f8f5?v=4077ad838e1e805dbe1a000cc0f5d6bc).
+- [Tablero de tareas del proyecto](https://giddy-snake-100.notion.site/4077ad838e1e80fea025f905af47f8f5?v=4077ad838e1e805dbe1a000cc0f5d6bc).
 
 El historial de Git permite revisar los cambios del código y el tablero recoge el seguimiento de las tareas del proyecto.
 
