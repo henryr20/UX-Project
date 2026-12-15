@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Informe de progreso · PolyForge</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; color: #17213a; margin: 48px; }
+    header { border-bottom: 2px solid #dfe4ef; margin-bottom: 28px; }
+    h1 { margin: 4px 0 16px; }
+    small { color: #495774; font-weight: bold; }
+    .resumen { background: #edf2ff; padding: 18px; border-radius: 8px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: 12px 8px; border-bottom: 1px solid #dfe4ef; text-align: left; }
+    .barra { background: #e6eaf4; height: 8px; width: 100px; border-radius: 4px; }
+    .avance { background: #385bd4; height: 100%; border-radius: inherit; }
+  </style>
+</head>
+<body>
+  <header>
+    <small>PolyForge</small>
+    <h1>Informe de progreso</h1>
+  </header>
+  <p class="resumen"><strong>{{porcentaje}} % completado</strong> · {{completadas}} de {{total}} lecciones</p>
+  <h2>Progreso por curso</h2>
+  <table>
+    <thead><tr><th scope="col">Curso</th><th scope="col">Lecciones completadas</th><th scope="col">Progreso</th></tr></thead>
+    <tbody>
+      {{#each cursos}}
+        <tr>
+          <th scope="row">{{nombre}}</th>
+          <td>{{completadas}} de {{total}}</td>
+          <td>
+            {{porcentaje}} %
+            <div class="barra" aria-hidden="true"><div class="avance" style="width: {{porcentaje}}%"></div></div>
+          </td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+</body>
+</html>

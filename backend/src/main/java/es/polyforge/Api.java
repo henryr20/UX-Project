@@ -24,13 +24,16 @@ class Api {
     private final Consultas consultas;
     private final Posts posts;
     private final BCryptPasswordEncoder encoder;
+    private final InformeProgreso informes;
 
-    Api(Usuarios usuarios, Codigos codigos, Consultas consultas, Posts posts, BCryptPasswordEncoder encoder) {
+    Api(Usuarios usuarios, Codigos codigos, Consultas consultas, Posts posts, BCryptPasswordEncoder encoder,
+            InformeProgreso informes) {
         this.usuarios = usuarios;
         this.codigos = codigos;
         this.consultas = consultas;
         this.posts = posts;
         this.encoder = encoder;
+        this.informes = informes;
     }
 
     record Credenciales(@NotBlank @Email @Size(max=254) String email,
@@ -112,6 +115,11 @@ class Api {
     @GetMapping("/aprendizaje")
     AprendizajeVista aprendizaje(HttpServletRequest request) {
         return aprendizajeDe(usuarioActual(request));
+    }
+
+    @GetMapping("/informes/progreso/{formato}")
+    ResponseEntity<byte[]> informeProgreso(@PathVariable String formato, HttpServletRequest request) {
+        return informes.descargar(formato, aprendizaje(request).completadas());
     }
 
     @PutMapping("/preferencias")

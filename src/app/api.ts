@@ -18,6 +18,18 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
+  const response = await peticion(path, method, body);
+  return response.headers.get('content-type')?.includes('application/json')
+    ? response.json()
+    : undefined as T;
+}
+
+export async function descargarInforme(formato: 'pdf' | 'csv'): Promise<Blob> {
+  const response = await peticion('/informes/progreso/' + formato, 'GET', undefined, 25000);
+  return response.blob();
+}
+
+async function peticion(path: string, method: string, body?: object, timeout = 12000) {
   const headers: Record<string, string> = {};
   if (method !== 'GET') {
     // Spring valida el token CSRF junto con la sesión en las peticiones de escritura.
@@ -31,14 +43,12 @@ export async function api<T>(path: string, method = 'GET', body?: object): Promi
     headers,
     // El navegador gestiona la cookie aunque Angular y la API usen puertos distintos.
     credentials: 'include',
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeout),
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
     if (response.status === 401 && path !== '/sesion') caducarSesion();
     throw new ApiError(response.status);
   }
-  return response.headers.get('content-type')?.includes('application/json')
-    ? response.json()
-    : undefined as T;
+  return response;
 }

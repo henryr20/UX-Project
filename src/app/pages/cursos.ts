@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Aprendizaje } from '../aprendizaje';
 import { cursosConProgreso } from '../catalogo-cursos';
-import { sesionActiva } from '../api';
+import { ApiError, descargarInforme, sesionActiva } from '../api';
 
 @Component({
   imports: [RouterLink],
@@ -53,6 +53,25 @@ import { sesionActiva } from '../api';
     } @else {
       <h1>Cursos</h1>
       <p>Ejercicios breves para practicar modelado, materiales e iluminación.</p>
+      @if (sesion()) {
+        <section class="panel informe" aria-labelledby="titulo-informe">
+          <h2 id="titulo-informe">Informe de progreso</h2>
+          <div class="formatos">
+            <button type="button" [disabled]="descargando()" (click)="descargar('pdf')">
+              Descargar PDF
+            </button>
+            <button type="button" [disabled]="descargando()" (click)="descargar('csv')">
+              Descargar CSV
+            </button>
+          </div>
+          @if (descargando()) {
+            <p role="status">Preparando el informe…</p>
+          }
+          @if (errorInforme()) {
+            <p role="alert">{{ errorInforme() }}</p>
+          }
+        </section>
+      }
       <label for="categoria-curso">Categoría</label>
       <select
         id="categoria-curso"
@@ -98,6 +117,8 @@ import { sesionActiva } from '../api';
     <p role="status" aria-live="polite">{{ mensaje() }}</p>
   </section>`,
   styles: `
+    .informe { margin-block: 16px; }
+    .formatos { display: flex; flex-wrap: wrap; gap: 8px; }
     h1 {
       margin-top: 20px;
     }
@@ -145,12 +166,38 @@ export class Cursos {
       .filter((c) => this.categoria() === 'Todas' || c.category === this.categoria()),
   );
   readonly mensaje = signal('');
+  readonly descargando = signal(false);
+  readonly errorInforme = signal('');
 
   constructor() {
     effect(() => {
       if (this.sesion()) void this.estado.cargar();
     });
     effect(() => this.categoria.set(this.estado.categoria()));
+  }
+
+  async descargar(formato: 'pdf' | 'csv') {
+    if (this.descargando()) return;
+    this.descargando.set(true);
+    this.errorInforme.set('');
+    try {
+      const archivo = await descargarInforme(formato);
+      if (!this.sesion()) return;
+      const url = URL.createObjectURL(archivo);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = 'progreso-polyforge.' + formato;
+      enlace.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      this.errorInforme.set(
+        error instanceof ApiError && error.status === 502
+          ? 'El servicio de PDF no está disponible. Puedes descargar el CSV.'
+          : 'No se pudo descargar el informe. Comprueba la conexión e inténtalo de nuevo.',
+      );
+    } finally {
+      this.descargando.set(false);
+    }
   }
 
   async completar(id: string) {
